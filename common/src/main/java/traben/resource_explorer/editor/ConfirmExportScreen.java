@@ -1,16 +1,16 @@
 package traben.resource_explorer.editor;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
 import traben.resource_explorer.ResourceExplorerClient;
 
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 
 public class ConfirmExportScreen extends Screen {
 
@@ -19,7 +19,7 @@ public class ConfirmExportScreen extends Screen {
     private ExportableFileContainerAndPreviewer fileData;
 
     public ConfirmExportScreen(Screen parent, ExportableFileContainerAndPreviewer fileData) {
-        super(Text.translatable("resource_explorer.png_editor.export.title"));
+        super(Component.translatable("resource_explorer.png_editor.export.title"));
         this.parent = parent;
         this.fileData = fileData;
     }
@@ -29,65 +29,65 @@ public class ConfirmExportScreen extends Screen {
     protected void init() {
         super.init();
         //init lower buttons
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("gui.back"),
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("gui.back"),
                         (button) -> {
-                            clearChildren();
-                            Objects.requireNonNull(client).setScreen(parent);
+                            clearWidgets();
+                            Objects.requireNonNull(minecraft).gui.setScreen(parent);
                             parent = null;
                             fileData = null;
                         })
-                .dimensions((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20)
+                .bounds((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20)
                 .build());
 
-        var txt = new TextFieldWidget(MinecraftClient.getInstance().textRenderer,
+        var txt = new EditBox(Minecraft.getInstance().font,
                 (int) (this.width * 0.61), (int) (this.height * 0.2), (int) (this.width * 0.35), 20,
-                Text.of(fileData.getOriginalAssetIdentifier()));
+                Component.translationArg(fileData.getOriginalAssetIdentifier()));
         txt.setMaxLength(256);
-        txt.setText(fileData.getOriginalAssetIdentifier().toString());
+        txt.setValue(fileData.getOriginalAssetIdentifier().toString());
 
-        this.addDrawableChild(txt);
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("resource_explorer.png_editor.export_button"),
+        this.addRenderableWidget(txt);
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("resource_explorer.png_editor.export_button"),
                         (button) -> {
 //                            var id = Identifier.validate(fileData.assertFileTypeOnEnd(txt.getText())).result();
-                            var id = Identifier.validate(txt.getText()).result();
+                            var id = Identifier.read(txt.getValue()).result();
                             if (id.isPresent()) {
                                 if (fileData.exportAsIdentifier(id.get())) {
-                                    MinecraftClient.getInstance().getTextureManager().destroyTexture(id.get());
+                                    Minecraft.getInstance().getTextureManager().release(id.get());
                                     ResourceExplorerClient.leaveModScreensAndResourceReload();
                                     button.active = false;
                                 } else {
-                                    button.setMessage(Text.of("resource_explorer.png_editor.export_button.fail"));
+                                    button.setMessage(Component.nullToEmpty("resource_explorer.png_editor.export_button.fail"));
                                 }
-                            } else if (txt.getText().isBlank()) {
+                            } else if (txt.getValue().isBlank()) {
                                 if (fileData.exportAsIdentifier(fileData.getOriginalAssetIdentifier())) {
-                                    MinecraftClient.getInstance().getTextureManager().destroyTexture(fileData.getOriginalAssetIdentifier());
+                                    Minecraft.getInstance().getTextureManager().release(fileData.getOriginalAssetIdentifier());
                                     ResourceExplorerClient.leaveModScreensAndResourceReload();
                                     button.active = false;
                                 } else {
-                                    button.setMessage(Text.of("resource_explorer.png_editor.export_button.fail"));
+                                    button.setMessage(Component.nullToEmpty("resource_explorer.png_editor.export_button.fail"));
                                 }
                             } else {
-                                button.setMessage(Text.of("resource_explorer.png_editor.export_button.fail"));
+                                button.setMessage(Component.nullToEmpty("resource_explorer.png_editor.export_button.fail"));
                             }
                         })
-                .dimensions((int) (this.width * 0.61), (int) (this.height * 0.3), (int) (this.width * 0.2), 20)
+                .bounds((int) (this.width * 0.61), (int) (this.height * 0.3), (int) (this.width * 0.2), 20)
                 .build());
     }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
         if (fileData != null) {
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.translatable("resource_explorer.png_editor.export_save")
-                    , (int) (this.width * 0.61), (int) (this.height * 0.1), Colors.WHITE);
+            context.text(Minecraft.getInstance().font, Component.translatable("resource_explorer.png_editor.export_save")
+                    , (int) (this.width * 0.61), (int) (this.height * 0.1), CommonColors.WHITE);
 
-            String[] lines = Text.translatable("resource_explorer.png_editor.export_button.warn").getString().split("\n");
+            String[] lines = Component.translatable("resource_explorer.png_editor.export_button.warn").getString().split("\n");
             int heightLines = (int) (this.height * 0.4);
             for (String line : lines) {
-                context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.of(line)
-                        , (int) (this.width * 0.61), heightLines, Colors.LIGHT_GRAY);
+                context.text(Minecraft.getInstance().font, Component.nullToEmpty(line)
+                        , (int) (this.width * 0.61), heightLines, CommonColors.LIGHT_GRAY);
                 heightLines += 11;
             }
 

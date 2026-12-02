@@ -1,7 +1,7 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.detail.entries.DisplayEntry;
 import traben.resource_explorer.explorer.display.detail.entries.ExplorerDetailsDisplayEntry;
@@ -46,8 +46,8 @@ public class ExplorerDetailsEntry extends ResourceFileEntry {
     }
 
     @Override
-    public Text[] getExtraText(final boolean smallMode) {
-        return new Text[]{Text.of("")};
+    public Component[] getExtraText(final boolean smallMode) {
+        return new Component[]{Component.nullToEmpty("")};
     }
 
     @Override

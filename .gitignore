@@ -20,3 +20,4 @@
 /.architectury-transformer/debug.log
 /.idea/modules/neoforge/traben.resource_explorer.neoforge.main.iml
 /.idea/modules/neoforge/traben.resource_explorer.neoforge.test.iml
+/build/

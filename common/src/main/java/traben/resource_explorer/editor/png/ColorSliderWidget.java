@@ -1,16 +1,15 @@
 package traben.resource_explorer.editor.png;
 
-import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.text.Text;
-
 import java.util.function.Consumer;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.network.chat.Component;
 
-class ColorSliderWidget extends SliderWidget {
+class ColorSliderWidget extends AbstractSliderButton {
 
-    private final Text message;
+    private final Component message;
     private final Consumer<Double> setter;
 
-    public ColorSliderWidget(Text text, Consumer<Double> setter) {
+    public ColorSliderWidget(Component text, Consumer<Double> setter) {
         super(0, 0, 1, 1, text, 1);
         message = text;
         this.setter = setter;
@@ -18,7 +17,7 @@ class ColorSliderWidget extends SliderWidget {
 
     @Override
     protected void updateMessage() {
-        this.setMessage(Text.of(message.getString() + (int) (value * 255)));
+        this.setMessage(Component.nullToEmpty(message.getString() + (int) (value * 255)));
     }
 
     @Override

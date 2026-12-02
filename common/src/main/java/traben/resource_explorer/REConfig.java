@@ -2,17 +2,6 @@ package traben.resource_explorer;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ButtonTextures;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TexturedButtonWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFileEntry;
@@ -23,6 +12,17 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import static traben.resource_explorer.ResourceExplorerClient.MOD_ID;
 
@@ -123,13 +123,13 @@ public class REConfig {
         ALL_RESOURCES_NO_GENERATED(MOD_ID + ".filter.1",
                 (fileEntry) -> fileEntry.resource != null),
         ONLY_FROM_PACKS_NO_GENERATED(MOD_ID + ".filter.2",
-                (fileEntry) -> fileEntry.resource != null && !"vanilla".equals(fileEntry.resource.getPackId())),
+                (fileEntry) -> fileEntry.resource != null && !"vanilla".equals(fileEntry.resource.sourcePackId())),
         ONLY_TEXTURES(MOD_ID + ".filter.3",
                 (fileEntry) -> fileEntry.fileType == ResourceFileEntry.FileType.PNG),
         ONLY_TEXTURE_NO_GENERATED(MOD_ID + ".filter.4",
                 (fileEntry) -> fileEntry.resource != null && fileEntry.fileType == ResourceFileEntry.FileType.PNG),
         ONLY_TEXTURE_FROM_PACKS_NO_GENERATED(MOD_ID + ".filter.5",
-                (fileEntry) -> fileEntry.resource != null && fileEntry.fileType == ResourceFileEntry.FileType.PNG && !"vanilla".equals(fileEntry.resource.getPackId())),
+                (fileEntry) -> fileEntry.resource != null && fileEntry.fileType == ResourceFileEntry.FileType.PNG && !"vanilla".equals(fileEntry.resource.sourcePackId())),
         SOUNDS_ONLY(MOD_ID + ".filter.6",
                 (fileEntry) -> fileEntry.resource != null && fileEntry.fileType == ResourceFileEntry.FileType.OGG),
         TEXT_ONLY(MOD_ID + ".filter.7",
@@ -173,7 +173,7 @@ public class REConfig {
         public REConfig tempConfig;
 
         public REConfigScreen(Screen parent) {
-            super(Text.translatable(MOD_ID + ".settings.title"));
+            super(Component.translatable(MOD_ID + ".settings.title"));
             if (parent instanceof ExplorerScreen) {
                 this.parent = null;
             } else {
@@ -183,87 +183,87 @@ public class REConfig {
         }
 
         public void reset() {
-            this.clearAndInit();
+            this.rebuildWidgets();
         }
 
         @Override
         protected void init() {
             super.init();
-            this.addDrawableChild(ButtonWidget.builder(
-                    Text.translatable("gui.done"),
+            this.addRenderableWidget(Button.builder(
+                    Component.translatable("gui.done"),
                     (button) -> {
                         if (!tempConfig.equals(instance)) {
                             setInstance(tempConfig);
-                            MinecraftClient.getInstance().reloadResources();
+                            Minecraft.getInstance().reloadResourcePacks();
                         }
-                        Objects.requireNonNull(client).setScreen(parent);
-                    }).dimensions((int) (this.width * 0.7), (int) (this.height * 0.9), (int) (this.width * 0.2), 20).build());
-            this.addDrawableChild(ButtonWidget.builder(
-                    Text.translatable("dataPack.validation.reset"),
+                        Objects.requireNonNull(minecraft).gui.setScreen(parent);
+                    }).bounds((int) (this.width * 0.7), (int) (this.height * 0.9), (int) (this.width * 0.2), 20).build());
+            this.addRenderableWidget(Button.builder(
+                    Component.translatable("dataPack.validation.reset"),
                     (button) -> {
                         tempConfig = new REConfig();
-                        this.clearAndInit();
+                        this.rebuildWidgets();
                         //Objects.requireNonNull(client).setScreen(parent);
-                    }).dimensions((int) (this.width * 0.4), (int) (this.height * 0.9), (int) (this.width * 0.22), 20).build());
-            this.addDrawableChild(ButtonWidget.builder(
-                    ScreenTexts.CANCEL,
+                    }).bounds((int) (this.width * 0.4), (int) (this.height * 0.9), (int) (this.width * 0.22), 20).build());
+            this.addRenderableWidget(Button.builder(
+                    CommonComponents.GUI_CANCEL,
                     (button) -> {
                         tempConfig = null;
-                        Objects.requireNonNull(client).setScreen(parent);
-                    }).dimensions((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20).build());
+                        Objects.requireNonNull(minecraft).gui.setScreen(parent);
+                    }).bounds((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20).build());
 
 
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.of(Text.translatable(MOD_ID + ".settings.options_button").getString() + (ScreenTexts.onOrOff(tempConfig.showResourcePackButton).getString())),
+            this.addRenderableWidget(Button.builder(
+                            Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.options_button").getString() + (CommonComponents.optionStatus(tempConfig.showResourcePackButton).getString())),
                             (button) -> {
                                 tempConfig.showResourcePackButton = !tempConfig.showResourcePackButton;
-                                button.setMessage(Text.of(Text.translatable(MOD_ID + ".settings.options_button").getString() + (ScreenTexts.onOrOff(tempConfig.showResourcePackButton).getString())));
-                            }).tooltip(Tooltip.of(Text.translatable(MOD_ID + ".settings.options_button.tooltip")))
-                    .dimensions((int) (this.width * 0.5), (int) (this.height * 0.2), (int) (this.width * 0.4), 20).build());
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.of(Text.translatable(MOD_ID + ".settings.log_files").getString() + (ScreenTexts.onOrOff(tempConfig.logFullFileTree).getString())),
+                                button.setMessage(Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.options_button").getString() + (CommonComponents.optionStatus(tempConfig.showResourcePackButton).getString())));
+                            }).tooltip(Tooltip.create(Component.translatable(MOD_ID + ".settings.options_button.tooltip")))
+                    .bounds((int) (this.width * 0.5), (int) (this.height * 0.2), (int) (this.width * 0.4), 20).build());
+            this.addRenderableWidget(Button.builder(
+                            Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.log_files").getString() + (CommonComponents.optionStatus(tempConfig.logFullFileTree).getString())),
                             (button) -> {
                                 tempConfig.logFullFileTree = !tempConfig.logFullFileTree;
-                                button.setMessage(Text.of(Text.translatable(MOD_ID + ".settings.log_files").getString() + (ScreenTexts.onOrOff(tempConfig.logFullFileTree)).getString()));
-                            }).tooltip(Tooltip.of(Text.translatable(MOD_ID + ".settings.log_files.tooltip")))
-                    .dimensions((int) (this.width * 0.5), (int) (this.height * 0.3), (int) (this.width * 0.4), 20).build());
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.translatable(tempConfig.filterMode.key),
+                                button.setMessage(Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.log_files").getString() + (CommonComponents.optionStatus(tempConfig.logFullFileTree)).getString()));
+                            }).tooltip(Tooltip.create(Component.translatable(MOD_ID + ".settings.log_files.tooltip")))
+                    .bounds((int) (this.width * 0.5), (int) (this.height * 0.3), (int) (this.width * 0.4), 20).build());
+            this.addRenderableWidget(Button.builder(
+                            Component.translatable(tempConfig.filterMode.key),
                             (button) -> {
                                 tempConfig.filterMode = tempConfig.filterMode.next();
-                                button.setMessage(Text.translatable(tempConfig.filterMode.key));
-                            }).tooltip(Tooltip.of(Text.translatable(MOD_ID + ".filter.tooltip")))
-                    .dimensions((int) (this.width * 0.5), (int) (this.height * 0.4), (int) (this.width * 0.4), 20).build());
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.of(Text.translatable(MOD_ID + ".settings.fail_toast").getString() + (ScreenTexts.onOrOff(tempConfig.addCauseToReloadFailureToast).getString())),
+                                button.setMessage(Component.translatable(tempConfig.filterMode.key));
+                            }).tooltip(Tooltip.create(Component.translatable(MOD_ID + ".filter.tooltip")))
+                    .bounds((int) (this.width * 0.5), (int) (this.height * 0.4), (int) (this.width * 0.4), 20).build());
+            this.addRenderableWidget(Button.builder(
+                            Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.fail_toast").getString() + (CommonComponents.optionStatus(tempConfig.addCauseToReloadFailureToast).getString())),
                             (button) -> {
                                 tempConfig.addCauseToReloadFailureToast = !tempConfig.addCauseToReloadFailureToast;
-                                button.setMessage(Text.of(Text.translatable(MOD_ID + ".settings.fail_toast").getString() + (ScreenTexts.onOrOff(tempConfig.addCauseToReloadFailureToast)).getString()));
-                            }).tooltip(Tooltip.of(Text.translatable(MOD_ID + ".settings.fail_toast.tooltip")))
-                    .dimensions((int) (this.width * 0.5), (int) (this.height * 0.5), (int) (this.width * 0.4), 20).build());
+                                button.setMessage(Component.nullToEmpty(Component.translatable(MOD_ID + ".settings.fail_toast").getString() + (CommonComponents.optionStatus(tempConfig.addCauseToReloadFailureToast)).getString()));
+                            }).tooltip(Tooltip.create(Component.translatable(MOD_ID + ".settings.fail_toast.tooltip")))
+                    .bounds((int) (this.width * 0.5), (int) (this.height * 0.5), (int) (this.width * 0.4), 20).build());
 
 
             int x = (int) (this.width * 0.1);
             int y = (int) (this.height * 0.15);
 
             int square = (int) Math.min(this.height * 0.6, this.width * 0.45);
-            this.addDrawableChild(new TexturedButtonWidget(
+            this.addRenderableWidget(new ImageButton(
                     x, y, square, square,
-                    new ButtonTextures(ExplorerUtils.ICON_FOLDER, ExplorerUtils.ICON_FOLDER_OPEN),
+                    new WidgetSprites(ExplorerUtils.ICON_FOLDER, ExplorerUtils.ICON_FOLDER_OPEN),
                     (button) -> {
-                        assert this.client != null;
-                        this.client.setScreen(new ExplorerScreen(this));
+                        assert this.minecraft != null;
+                        this.minecraft.gui.setScreen(new ExplorerScreen(this));
                     },
-                    Text.translatable(MOD_ID + ".open_tooltip")) {
+                    Component.translatable(MOD_ID + ".open_tooltip")) {
                 {
-                    setTooltip(Tooltip.of(Text.translatable(MOD_ID + ".open_tooltip")));
+                    setTooltip(Tooltip.create(Component.translatable(MOD_ID + ".open_tooltip")));
                 }
 
                 //override required because textured button widget just doesnt work
                 @Override
-                public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                    Identifier identifier = this.isSelected() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_MOD;
-                    context.drawTexture(RenderLayer::getGuiTextured, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, this.width, this.height);
+                public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+                    Identifier identifier = this.isHoveredOrFocused() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_MOD;
+                    context.blit(RenderPipelines.GUI_TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, this.width, this.height);
                 }
 
             });

@@ -1,11 +1,11 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.sound.Sound;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.sound.SoundManager;
-import net.minecraft.client.sound.WeightedSoundSet;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundSource;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.ResourceExplorerClient;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFileEntry;
@@ -14,27 +14,35 @@ class SoundPlayer implements SoundInstance {
 
     private final String id;
     private final Sound sound;
+    private WeighedSoundEvents soundEvent = null;
 
     SoundPlayer(ResourceFileEntry fileEntry) {
         id = "re_" + fileEntry.getDisplayName() + "2";
-        sound = new Sound(Identifier.of(ResourceExplorerClient.MOD_ID,"re_" + fileEntry.getDisplayName()),
-                (a) -> 1, (a) -> 1, 1, Sound.RegistrationType.FILE, true, true, 1) {
+        sound = new Sound(Identifier.fromNamespaceAndPath(ResourceExplorerClient.MOD_ID,"re_" + fileEntry.getDisplayName()),
+                (a) -> 1, (a) -> 1, 1, Sound.Type.FILE, true, true, 1) {
             @Override
-            public Identifier getLocation() {
+            public Identifier getPath() {
                 return fileEntry.identifier;
             }
         };
     }
 
     @Override
-    public Identifier getId() {
-        return Identifier.of(id);
+    public Identifier getIdentifier() {
+        return Identifier.parse(id);
     }
 
     @Nullable
     @Override
-    public WeightedSoundSet getSoundSet(SoundManager soundManager) {
-        return new WeightedSoundSet(getId(), "wat");
+    public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
+        if (soundEvent == null) soundEvent = new WeighedSoundEvents(getIdentifier(), "wat");
+        return soundEvent;
+    }
+
+    @Nullable
+    @Override
+    public WeighedSoundEvents getSoundEvent() {
+        return soundEvent;
     }
 
     @Override
@@ -43,12 +51,12 @@ class SoundPlayer implements SoundInstance {
     }
 
     @Override
-    public SoundCategory getCategory() {
-        return SoundCategory.MASTER;
+    public SoundSource getSource() {
+        return SoundSource.MASTER;
     }
 
     @Override
-    public boolean isRepeatable() {
+    public boolean isLooping() {
         return false;
     }
 
@@ -58,7 +66,7 @@ class SoundPlayer implements SoundInstance {
     }
 
     @Override
-    public int getRepeatDelay() {
+    public int getDelay() {
         return 0;
     }
 
@@ -88,7 +96,7 @@ class SoundPlayer implements SoundInstance {
     }
 
     @Override
-    public AttenuationType getAttenuationType() {
-        return AttenuationType.NONE;
+    public Attenuation getAttenuation() {
+        return Attenuation.NONE;
     }
 }

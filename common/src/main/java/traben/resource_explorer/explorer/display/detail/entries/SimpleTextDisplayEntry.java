@@ -1,32 +1,32 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.network.chat.Component;
 
 public class SimpleTextDisplayEntry extends DisplayEntry {
 
-    private final MultilineText text;
+    private final MultiLineLabel text;
     private final String title;
 
     public static final SimpleTextDisplayEntry exportWaitMessage = new SimpleTextDisplayEntry(
-            Text.translatable("resource_explorer.export.wait.title").getString(),
-            Text.translatable("resource_explorer.export.wait.1").getString(),
-            Text.translatable("resource_explorer.export.wait.2").getString(),
-            Text.translatable("resource_explorer.export.wait.3").getString());
+            Component.translatable("resource_explorer.export.wait.title").getString(),
+            Component.translatable("resource_explorer.export.wait.1").getString(),
+            Component.translatable("resource_explorer.export.wait.2").getString(),
+            Component.translatable("resource_explorer.export.wait.3").getString());
 
     public SimpleTextDisplayEntry(String title, String... reasonSource) {
-        List<Text> textsSplitByLine = new ArrayList<>();
+        List<Component> textsSplitByLine = new ArrayList<>();
         for (String line : reasonSource) {
-            textsSplitByLine.add(Text.of(line));
+            textsSplitByLine.add(Component.nullToEmpty(line));
         }
         this.title = title;
-        text = MultilineText.create(MinecraftClient.getInstance().textRenderer, textsSplitByLine.toArray(new Text[0]));
+        text = MultiLineLabel.create(Minecraft.getInstance().font, textsSplitByLine.toArray(new Component[0]));
     }
 
     @Override
@@ -36,7 +36,7 @@ public class SimpleTextDisplayEntry extends DisplayEntry {
 
     @Override
     public int getEntryHeight() {
-        return text.count() * 11 + 60;
+        return text.getLineCount() * 11 + 60;
     }
 
     @Override
@@ -46,8 +46,10 @@ public class SimpleTextDisplayEntry extends DisplayEntry {
 
 
     @Override
-    public void render(final DrawContext context, final int index, final int y, final int x, final int entryWidth, final int entryHeight, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
-        drawText(Text.translatable("resource_explorer.explorer.feedback.info"), text, context, 0, x + 8, y + 8);
+    public void extractContent(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
+        final int y = getContentY();
+        final int x = getX();
+        drawText(Component.translatable("resource_explorer.explorer.feedback.info"), text, context, 0, x + 8, y + 8);
     }
 
 }

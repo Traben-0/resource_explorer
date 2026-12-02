@@ -1,13 +1,6 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.ColorHelper;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.ResourceExplorerClient;
 import traben.resource_explorer.editor.png.PNGEditorScreen;
@@ -18,11 +11,19 @@ import traben.resource_explorer.explorer.display.resources.entries.ResourceFileE
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.ARGB;
 
 public class FileDisplayEntry extends DisplayEntry {
     private final ResourceFileEntry fileEntry;
-    private ButtonWidget multiUseButton = null;
-    private ButtonWidget editorButton = null;
+    private Button multiUseButton = null;
+    private Button editorButton = null;
 
     public FileDisplayEntry(ResourceFileEntry fileEntry) {
         this.fileEntry = fileEntry;
@@ -30,19 +31,19 @@ public class FileDisplayEntry extends DisplayEntry {
         //does button need to be initiated?
         if (fileEntry.fileType == ResourceFileEntry.FileType.OGG) {
             SoundPlayer easySound = new SoundPlayer(fileEntry);
-            multiUseButton = new ButtonWidget.Builder(Text.translatable("resource_explorer.play_sound"),
-                    (button) -> MinecraftClient.getInstance().getSoundManager().play(easySound)
-            ).dimensions(0, 0, 150, 20).build();
+            multiUseButton = new Button.Builder(Component.translatable("resource_explorer.play_sound"),
+                    (button) -> Minecraft.getInstance().getSoundManager().play(easySound)
+            ).bounds(0, 0, 150, 20).build();
             multiUseButton.active = fileEntry.resource != null;
         } else if (fileEntry.resource != null && (fileEntry.fileType.isRawTextType() || fileEntry.fileType == ResourceFileEntry.FileType.PNG)) {
-            multiUseButton = new ButtonWidget.Builder(Text.translatable("resource_explorer.export_single"),
+            multiUseButton = new Button.Builder(Component.translatable("resource_explorer.export_single"),
                     (button) -> {
                         if(ExplorerUtils.canExportToOutputPack()) {
                             ExplorerUtils.REExportContext context = new ExplorerUtils.REExportContext();
                             button.active = !ExplorerUtils.tryExportToOutputPack(() -> {
                                 fileEntry.exportToOutputPack(context);
                                 context.showExportToast();
-                                button.setMessage(Text.translatable(
+                                button.setMessage(Component.translatable(
                                         context.getTotalExported() == 1 ?
                                                 "resource_explorer.export_single.success" :
                                                 "resource_explorer.export_single.fail"
@@ -52,7 +53,7 @@ public class FileDisplayEntry extends DisplayEntry {
                             ExplorerScreen.currentDisplay.setSelectedEntry(SimpleTextDisplayEntry.exportWaitMessage);
                         }
                     }
-            ).dimensions(0, 0, 150, 20).tooltip(Tooltip.of(Text.translatable("resource_explorer.export.tooltip.file"))).build();
+            ).bounds(0, 0, 150, 20).tooltip(Tooltip.create(Component.translatable("resource_explorer.export.tooltip.file"))).build();
         }
 
         initImageEditorButton();
@@ -61,53 +62,53 @@ public class FileDisplayEntry extends DisplayEntry {
 
     private void initImageEditorButton() {
         if (fileEntry.fileType == ResourceFileEntry.FileType.PNG) {
-            editorButton = new ButtonWidget.Builder(Text.translatable("resource_explorer.edit_png"),
+            editorButton = new Button.Builder(Component.translatable("resource_explorer.edit_png"),
                     (button) -> {
                         try {
-                            MinecraftClient.getInstance().setScreen(
-                                    new PNGEditorScreen(MinecraftClient.getInstance().currentScreen,
+                            Minecraft.getInstance().gui.setScreen(
+                                    new PNGEditorScreen(Minecraft.getInstance().gui.screen(),
                                             fileEntry.identifier, () -> ResourceExplorerClient.getNativeImageElseNull(fileEntry.resource)));
                         } catch (Exception e) {
                             ResourceExplorerClient.log("edit button failed: " + e.getMessage());
                             button.active = false;
-                            button.setMessage(Text.translatable("resource_explorer.edit_png.fail"));
+                            button.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
                         }
                     }
-            ).dimensions(0, 0, 150, 20).build();
+            ).bounds(0, 0, 150, 20).build();
             editorButton.active = fileEntry.resource != null;
             if (!editorButton.active) {
-                editorButton.setMessage(Text.translatable("resource_explorer.edit_png.fail"));
+                editorButton.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
             }
         }
     }
 
     private void initTextEditorButton() {
         if (fileEntry.fileType.isRawTextType()) {
-            editorButton = new ButtonWidget.Builder(Text.translatable("resource_explorer.edit_txt"),
+            editorButton = new Button.Builder(Component.translatable("resource_explorer.edit_txt"),
                     (button) -> {
                         try {
-                            MinecraftClient.getInstance().setScreen(
+                            Minecraft.getInstance().gui.setScreen(
                                     new TXTEditorScreen(
-                                            MinecraftClient.getInstance().currentScreen,
+                                            Minecraft.getInstance().gui.screen(),
                                             fileEntry.identifier,
                                             getRawInputText()));
                         } catch (Exception e) {
                             ResourceExplorerClient.log("edit button failed: " + e.getMessage());
                             button.active = false;
-                            button.setMessage(Text.translatable("resource_explorer.edit_txt.fail"));
+                            button.setMessage(Component.translatable("resource_explorer.edit_txt.fail"));
                         }
                     }
-            ).dimensions(0, 0, 150, 20).build();
+            ).bounds(0, 0, 150, 20).build();
             editorButton.active = fileEntry.resource != null;
             if (!editorButton.active) {
-                editorButton.setMessage(Text.translatable("resource_explorer.edit_txt.fail"));
+                editorButton.setMessage(Component.translatable("resource_explorer.edit_txt.fail"));
             }
         }
     }
 
     private String getRawInputText() {
         if (fileEntry.resource != null) {
-            try (InputStream in = fileEntry.resource.getInputStream()) {
+            try (InputStream in = fileEntry.resource.open()) {
                 return new String(in.readAllBytes(), StandardCharsets.UTF_8);
             } catch (Exception ignored) {
             }
@@ -125,26 +126,32 @@ public class FileDisplayEntry extends DisplayEntry {
         int heightMargin = 100 + (fileEntry.getExtraText(false).length * 11);
         return (int) (heightMargin + switch (fileEntry.fileType) {
             case PNG -> 82 + fileEntry.height * ((entryWidth + 0f) / fileEntry.width);
-            case TXT, PROPERTIES, JEM, JPM, JSON -> 106 + fileEntry.getTextLines().count() * 10;
+            case TXT, PROPERTIES, JEM, JPM, JSON -> 106 + fileEntry.getTextLines().getLineCount() * 10;
             case OTHER ->
-                    50 + fileEntry.height * ((entryWidth + 0f) / fileEntry.width) + fileEntry.getTextLines().count() * 10;
+                    50 + fileEntry.height * ((entryWidth + 0f) / fileEntry.width) + fileEntry.getTextLines().getLineCount() * 10;
             case OGG, BLANK, ZIP -> 100;
         });
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
         if (multiUseButton != null && multiUseButton.active && multiUseButton.isMouseOver(mouseX, mouseY)) {
-            multiUseButton.onPress();
+            multiUseButton.onPress(event);
         }
         if (editorButton != null && editorButton.active && editorButton.isMouseOver(mouseX, mouseY)) {
-            editorButton.onPress();
+            editorButton.onPress(event);
         }
         return false;
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        final int y = getContentY();
+        final int x = getX();
+        final int entryWidth = getWidth();
+        final int entryHeight = getContentHeight();
         //super.render(context, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, tickDelta);
 
 
@@ -154,41 +161,41 @@ public class FileDisplayEntry extends DisplayEntry {
 
         int offset = 0;
 
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.translatable("resource_explorer.explorer.details.resource_path"), displayX, displayY + offset, 16777215);
+        context.text(Minecraft.getInstance().font, Component.translatable("resource_explorer.explorer.details.resource_path"), displayX, displayY + offset, -1);
         offset += 11;
 
-        MultilineText identifierText = MultilineText.create(MinecraftClient.getInstance().textRenderer, Text.of("§o" + fileEntry.identifier), entryWidth - 20);
-        identifierText.drawWithShadow(context, displayX + 4, displayY + offset, 11, -8355712);
-        offset += 11 + identifierText.count() * 11;
+        MultiLineLabel identifierText = MultiLineLabel.create(Minecraft.getInstance().font, Component.nullToEmpty("§o" + fileEntry.identifier), entryWidth - 20);
+        ExplorerUtils.renderLeftAligned(context, identifierText, displayX + 4, displayY + offset, 11, -8355712);
+        offset += 11 + identifierText.getLineCount() * 11;
 
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.translatable("resource_explorer.explorer.details.details"), displayX, displayY + offset, 16777215);
+        context.text(Minecraft.getInstance().font, Component.translatable("resource_explorer.explorer.details.details"), displayX, displayY + offset, -1);
         offset += 11;
 
-        MultilineText extraText = MultilineText.create(MinecraftClient.getInstance().textRenderer, fileEntry.getExtraText(false));
-        extraText.drawWithShadow(context, displayX, displayY + offset, 10, -8355712);
-        offset += extraText.count() * 11;
+        MultiLineLabel extraText = MultiLineLabel.create(Minecraft.getInstance().font, fileEntry.getExtraText(false));
+        ExplorerUtils.renderLeftAligned(context, extraText, displayX, displayY + offset, 10, -8355712);
+        offset += extraText.getLineCount() * 11;
 
         switch (fileEntry.fileType) {
             case PNG -> {
                 offset = drawAsImage(context, offset, displaySquareMaximum, displayX, displayY);
-                offset = drawWidget(multiUseButton, Text.translatable("resource_explorer.explorer.details.export"), context, offset, displayX, displayY, mouseX, mouseY);
-                drawWidget(editorButton, Text.translatable("resource_explorer.explorer.details.edit_and_export"), context, offset, displayX, displayY, mouseX, mouseY);
+                offset = drawWidget(multiUseButton, Component.translatable("resource_explorer.explorer.details.export"), context, offset, displayX, displayY, mouseX, mouseY);
+                drawWidget(editorButton, Component.translatable("resource_explorer.explorer.details.edit_and_export"), context, offset, displayX, displayY, mouseX, mouseY);
             }
             case TXT, PROPERTIES, JEM, JPM, JSON -> {
-                offset = drawText(Text.translatable("resource_explorer.explorer.details.text"), fileEntry.getTextLines(), context, offset, displayX, displayY);
-                offset = drawWidget(multiUseButton, Text.translatable("resource_explorer.explorer.details.export"), context, offset, displayX, displayY, mouseX, mouseY);
-                drawWidget(editorButton, Text.translatable("resource_explorer.explorer.details.edit_and_export"), context, offset, displayX, displayY, mouseX, mouseY);
+                offset = drawText(Component.translatable("resource_explorer.explorer.details.text"), fileEntry.getTextLines(), context, offset, displayX, displayY);
+                offset = drawWidget(multiUseButton, Component.translatable("resource_explorer.explorer.details.export"), context, offset, displayX, displayY, mouseX, mouseY);
+                drawWidget(editorButton, Component.translatable("resource_explorer.explorer.details.edit_and_export"), context, offset, displayX, displayY, mouseX, mouseY);
             }
             case OTHER -> {
-                offset = drawText(Text.translatable("resource_explorer.explorer.details.text"), fileEntry.getTextLines(), context, offset, displayX, displayY);
+                offset = drawText(Component.translatable("resource_explorer.explorer.details.text"), fileEntry.getTextLines(), context, offset, displayX, displayY);
                 drawAsImage(context, offset, displaySquareMaximum, displayX, displayY);
             }
             case OGG ->
-                    drawWidget(multiUseButton, Text.translatable("resource_explorer.explorer.details.sound"), context, offset, displayX, displayY, mouseX, mouseY);
+                    drawWidget(multiUseButton, Component.translatable("resource_explorer.explorer.details.sound"), context, offset, displayX, displayY, mouseX, mouseY);
         }
     }
 
-    private int drawAsImage(DrawContext context, int offset, int displaySquareMaximum, int displayX, int displayY) {
+    private int drawAsImage(GuiGraphicsExtractor context, int offset, int displaySquareMaximum, int displayX, int displayY) {
         float sizeScale = ((float) displaySquareMaximum) / fileEntry.width;
 
         int displayX2 = (int) (fileEntry.width * sizeScale);
@@ -196,14 +203,14 @@ public class FileDisplayEntry extends DisplayEntry {
 
         //title
         offset += 11;
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.translatable("resource_explorer.explorer.details.image"), displayX, displayY + offset, 16777215);
+        context.text(Minecraft.getInstance().font, Component.translatable("resource_explorer.explorer.details.image"), displayX, displayY + offset, -1);
         offset += 13;
 
         //outline
-        context.fill(displayX - 2, displayY + offset - 2, displayX + displayX2 + 2, displayY + offset + displayY2 + 2, ColorHelper.getArgb(255, 255, 255, 255));
+        context.fill(displayX - 2, displayY + offset - 2, displayX + displayX2 + 2, displayY + offset + displayY2 + 2, ARGB.color(255, 255, 255, 255));
         context.fill(displayX, displayY + offset, displayX + displayX2, displayY + offset + displayY2, -16777216);
         //image
-        context.drawTexture(RenderLayer::getGuiTextured, fileEntry.identifier, displayX, displayY + offset, 0, 0, displayX2, displayY2, displayX2, displayY2);
+        context.blit(RenderPipelines.GUI_TEXTURED, fileEntry.identifier, displayX, displayY + offset, 0, 0, displayX2, displayY2, displayX2, displayY2);
 
         offset += displayY2;
         return offset;
@@ -216,8 +223,8 @@ public class FileDisplayEntry extends DisplayEntry {
     }
 
     @Override
-    public Text getNarration() {
-        return Text.of(fileEntry.getDisplayName());
+    public Component getNarration() {
+        return Component.nullToEmpty(fileEntry.getDisplayName());
     }
 
     @Override

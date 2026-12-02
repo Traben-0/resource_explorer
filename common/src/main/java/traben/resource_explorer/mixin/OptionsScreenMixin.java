@@ -1,18 +1,6 @@
 package traben.resource_explorer.mixin;
 
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ButtonTextures;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.GridWidget;
-import net.minecraft.client.gui.widget.TexturedButtonWidget;
-import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,6 +13,18 @@ import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 
 import java.util.concurrent.atomic.AtomicIntegerArray;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.client.gui.layouts.GridLayout;
+import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.OptionsScreen;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import static traben.resource_explorer.ResourceExplorerClient.MOD_ID;
 
@@ -35,10 +35,10 @@ public abstract class OptionsScreenMixin extends Screen {
 
     @Shadow
     @Final
-    private ThreePartsLayoutWidget layout;
+    private HeaderAndFooterLayout layout;
 
     @SuppressWarnings("unused")
-    protected OptionsScreenMixin(Text title) {
+    protected OptionsScreenMixin(Component title) {
         super(title);
     }
 
@@ -49,22 +49,22 @@ public abstract class OptionsScreenMixin extends Screen {
     private int re$resourcePackY = 0;
 
     @Unique
-    private TexturedButtonWidget re$resourcePackButton = null;
+    private ImageButton re$resourcePackButton = null;
 
-    @Inject(method = "refreshWidgetPositions", at = @At(value = "TAIL"))
+    @Inject(method = "repositionElements", at = @At(value = "TAIL"))
     private void re$afterAdder(final CallbackInfo ci) {
         if (REConfig.getInstance().showResourcePackButton) {
-            var test = Text.translatable("options.resourcepack");
+            var test = Component.translatable("options.resourcepack");
             children().forEach((w)->{
-                if (w instanceof ButtonWidget button && test.equals(button.getMessage())){
+                if (w instanceof Button button && test.equals(button.getMessage())){
                     this.re$resourcePackX = button.getX();
                     this.re$resourcePackY = button.getY();
                 }
             });
 
             AtomicIntegerArray gridWidget = new AtomicIntegerArray(2);
-            layout.forEachElement(element->{
-                if(element instanceof GridWidget grid){
+            layout.visitChildren(element->{
+                if(element instanceof GridLayout grid){
                     gridWidget.set(0, grid.getX());
                     gridWidget.set(1, grid.getY());
                 }
@@ -85,26 +85,26 @@ public abstract class OptionsScreenMixin extends Screen {
                 re$resourcePackButton.setX(x);
                 re$resourcePackButton.setY(y);
             } else {
-                re$resourcePackButton = addDrawableChild(new TexturedButtonWidget(
+                re$resourcePackButton = addRenderableWidget(new ImageButton(
                         x,
                         y,
                         16,
                         16,
-                        new ButtonTextures(ExplorerUtils.ICON_FOLDER, ExplorerUtils.ICON_FOLDER_OPEN),
+                        new WidgetSprites(ExplorerUtils.ICON_FOLDER, ExplorerUtils.ICON_FOLDER_OPEN),
                         (button) -> {
-                            assert this.client != null;
-                            this.client.setScreen(new ExplorerScreen(this));
+                            assert this.minecraft != null;
+                            this.minecraft.gui.setScreen(new ExplorerScreen(this));
                         },
-                        Text.translatable(MOD_ID + ".open_tooltip")) {
+                        Component.translatable(MOD_ID + ".open_tooltip")) {
                     {
-                        setTooltip(Tooltip.of(Text.translatable(MOD_ID + ".open_tooltip")));
+                        setTooltip(Tooltip.create(Component.translatable(MOD_ID + ".open_tooltip")));
                     }
 
                     //override required because textured button widget just doesnt work
                     @Override
-                    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                        Identifier identifier = this.isSelected() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_FOLDER;
-                        context.drawTexture(RenderLayer::getGuiTextured, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16);
+                    public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+                        Identifier identifier = this.isHoveredOrFocused() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_FOLDER;
+                        context.blit(RenderPipelines.GUI_TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16);
                     }
                 });
             }

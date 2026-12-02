@@ -1,28 +1,32 @@
 package traben.resource_explorer.explorer.display.detail;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.explorer.display.detail.entries.DisplayEntry;
-import traben.resource_explorer.mixin.accessors.EntryListWidgetAccessor;
 
 import java.util.Objects;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.network.chat.Component;
 
-public class SingleDisplayWidget extends AlwaysSelectedEntryListWidget<DisplayEntry> {
+public class SingleDisplayWidget extends ObjectSelectionList<DisplayEntry> {
 
+
+    private static final int HEADER_HEIGHT = 10;
 
     private boolean renderHeader = true;
-    private Text title = null;
+    private Component title = null;
 
-    public SingleDisplayWidget(MinecraftClient minecraftClient, int width, int height, @Nullable DisplayEntry initialDisplay) {
-        super(minecraftClient, width, height - 83, 32/*, height - 55 + 4*/, 32, (int) (9.0F * 1.5F));
+    public SingleDisplayWidget(Minecraft minecraftClient, int width, int height, @Nullable DisplayEntry initialDisplay) {
+        super(minecraftClient, width, height - 83, 32/*, height - 55 + 4*/, 32);
         this.centerListVertically = false;
         //1.20.4
-        Objects.requireNonNull(client.textRenderer);
+        Objects.requireNonNull(minecraft.font);
         //this.setRenderHeader(true, (int) (9.0F * 1.5F));
 
         if (initialDisplay != null) {
@@ -31,100 +35,100 @@ public class SingleDisplayWidget extends AlwaysSelectedEntryListWidget<DisplayEn
     }
 
     public void setSelectedEntry(@Nullable DisplayEntry newFile) {
-        setScrollY(0);
+        setScrollAmount(0);
         clearEntries();
         if (newFile != null) {
-            ((EntryListWidgetAccessor) this).setItemHeight(newFile.getEntryHeight());
-            title = Text.of(newFile.getDisplayName());
+            // list headers were removed in 26.x, so the title space is reserved inside the entry instead
+            newFile.setHeaderOffset(HEADER_HEIGHT);
+            title = Component.nullToEmpty(newFile.getDisplayName());
 //            setRenderHeader(true, 10);
             renderHeader = true;
-            headerHeight = 10;
+            addEntry(newFile, newFile.getEntryHeight() + HEADER_HEIGHT);
 
         } else {
-            ((EntryListWidgetAccessor) this).setItemHeight(32);
 //            setRenderHeader(false, 0);
             renderHeader = true;
-            headerHeight = 0;
             title = null;
         }
-        addEntry(newFile);
     }
 
     public void setDimensions(int x, int width, int height) {
-        this.width = width;
-        this.height = height - 83;
-        this.setY(32);
-        //this.bottom = height - 55 + 4;
-        this.setX(x);
-//        this.right = x + width;
+        this.updateSizeAndPosition(width, height - 83, x, 32);
     }
 
 
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button);
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        return super.mouseClicked(event, doubleClick);
     }
 
     public void close() {
         clearEntries();
     }
 
+    public @Nullable DisplayEntry getFirstEntryOrNull() {
+        return children().isEmpty() ? null : children().getFirst();
+    }
+
     public int getRowWidth() {
         return this.width;
     }
 
-    protected int getScrollbarX() {
+    protected int scrollBarX() {
         return this.getRight() - 6;
     }
 
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        this.setScrollY(this.getScrollY() - verticalAmount * 18);
+        this.setScrollAmount(this.scrollAmount() - verticalAmount * 18);
         return true;
     }
 
     @Override
-    public void setFocused(@Nullable Element focused) {
+    public void setFocused(@Nullable GuiEventListener focused) {
         super.setFocused(focused);
     }
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (getEntryCount() > 0) {
-            return getEntry(0).charTyped(chr, modifiers);
+    public boolean charTyped(final CharacterEvent event) {
+        if (getItemCount() > 0) {
+            return children().getFirst().charTyped(event);
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (getEntryCount() > 0) {
-            return getEntry(0).keyPressed(keyCode, scanCode, modifiers);
+    public boolean keyPressed(final KeyEvent event) {
+        if (getItemCount() > 0) {
+            return children().getFirst().keyPressed(event);
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (getEntryCount() > 0) {
-            return getEntry(0).keyReleased(keyCode, scanCode, modifiers);
+    public boolean keyReleased(final KeyEvent event) {
+        if (getItemCount() > 0) {
+            return children().getFirst().keyReleased(event);
         }
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(event);
     }
 
     @Override
-    protected void drawSelectionHighlight(DrawContext context, int y, int entryWidth, int entryHeight, int borderColor, int fillColor) {
+    protected void extractSelection(GuiGraphicsExtractor context, DisplayEntry entry, int outlineColor) {
 //        super.drawSelectionHighlight(context, y, entryWidth, entryHeight, borderColor, fillColor);
     }
 
     @Override
-    protected void renderHeader(DrawContext context, int x, int y) {
-        if (title != null && renderHeader) {
-            Text text = Text.empty().append(this.title).formatted(Formatting.UNDERLINE, Formatting.BOLD);
-            context.drawText(this.client.textRenderer, text, x + this.width / 2 - this.client.textRenderer.getWidth(text) / 2, Math.min(this.getY() + 3, y), 16777215, false);
+    protected void extractListItems(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractListItems(context, mouseX, mouseY, delta);
+        if (title != null && renderHeader && getItemCount() > 0) {
+            int x = getRowLeft();
+            int y = children().getFirst().getY() + 2;
+            Component text = Component.empty().append(this.title).withStyle(ChatFormatting.UNDERLINE, ChatFormatting.BOLD);
+            context.text(this.minecraft.font, text, x + this.width / 2 - this.minecraft.font.width(text) / 2, Math.min(this.getY() + 3, y), -1, false);
         }
     }
 

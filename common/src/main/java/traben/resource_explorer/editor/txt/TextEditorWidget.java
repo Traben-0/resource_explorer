@@ -1,15 +1,9 @@
 package traben.resource_explorer.editor.txt;
 
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import com.google.gson.*;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.ResourceExplorerClient;
@@ -19,8 +13,17 @@ import traben.resource_explorer.explorer.ExplorerUtils;
 import java.io.FileWriter;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
+import net.minecraft.util.Mth;
 
-public class TextEditorWidget extends ClickableWidget implements ExportableFileContainerAndPreviewer {
+public class TextEditorWidget extends AbstractWidget implements ExportableFileContainerAndPreviewer {
 
 
     protected final List<String> currentTextLines = new ArrayList<>();
@@ -33,7 +36,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
     private int textOffset = 0;
 
     public TextEditorWidget(@NotNull Identifier identifier, @NotNull String initialText, @NotNull String fileExtension) {
-        super(0, 0, 1, 1, Text.of(""));
+        super(0, 0, 1, 1, Component.nullToEmpty(""));
 
 
         if (fileExtension.isEmpty()) throw new IllegalArgumentException("fileTypeEnd must not be empty");
@@ -70,7 +73,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double horizontalAmount, final double verticalAmount) {
         // if vertical amount isn't zero tick the top line of the editor up or down clamping the minimum to 0
         if (verticalAmount != 0) {
-            topLineOfEditor = MathHelper.clamp(topLineOfEditor + (verticalAmount > 0 ? -1 : 1), 0, currentTextLines.size() - textFields.size());
+            topLineOfEditor = Mth.clamp(topLineOfEditor + (verticalAmount > 0 ? -1 : 1), 0, currentTextLines.size() - textFields.size());
             updateTextWidgets();
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -100,7 +103,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
     }
 
     void clearFocusedFields() {
-        for (TextFieldWidget textField : textFields) {
+        for (EditBox textField : textFields) {
             textField.setFocused(false);
         }
     }
@@ -111,44 +114,46 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
     }
 
     @Override
-    public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        final double mouseY = event.y();
         if (isHovered()) {
             var textField = getTextField(mouseY);
             if (textField != null) {
                 setFocused(true);
-                textField.setCursorToStart(false);
-                return textField.mouseClicked(mouseX, mouseY, button);
+                textField.moveCursorToStart(false);
+                return textField.mouseClicked(event, doubleClick);
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+    public boolean keyPressed(final KeyEvent event) {
+        final int keyCode = event.key();
         var textField = getTextFieldFocused();
         if (textField != null) {
             int displayLine = textField.getIndexInDisplayList();
             switch (keyCode) {
                 case 265 -> {//up
-                    moveUpLine(displayLine, textField, textField.getCursor());
+                    moveUpLine(displayLine, textField, textField.getCursorPosition());
                     return true;
                 }
                 case 264 -> {//down
-                    moveDownLine(displayLine, textField, textField.getCursor());
+                    moveDownLine(displayLine, textField, textField.getCursorPosition());
                     return true;
                 }
                 //right will move to the next line if at the end of the text
                 case 262 -> {
-                    String text = textField.getText();
-                    if (textField.getCursor() >= text.length()) {
+                    String text = textField.getValue();
+                    if (textField.getCursorPosition() >= text.length()) {
                         moveDownLine(displayLine, textField, 0);
-                        textField.setCursorToStart(false);
+                        textField.moveCursorToStart(false);
                         return true;
                     }
                 }
                 //same with left but to the previous line
                 case 263 -> {
-                    if (textField.getCursor() <= 0) {
+                    if (textField.getCursorPosition() <= 0) {
                         moveUpLine(displayLine, textField, Integer.MAX_VALUE);
                         return true;
                     }
@@ -156,8 +161,8 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                 //enter
                 case 257 -> {
                     //insert a new line in the next index but also remove any text after the current cursor and put it in the new line
-                    String text = textField.getText();
-                    int cursor = textField.getCursor();
+                    String text = textField.getValue();
+                    int cursor = textField.getCursorPosition();
                     String textBeforeCursor = text.substring(0, cursor);
                     String textAfterCursor = text.substring(cursor);
                     int actualLine = textField.getActualLineIndex();
@@ -171,7 +176,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                 //backspace will remove this line if the line is empty
                 // it will alternatively append this line to the end of the previous line if not empty
                 case 259 -> {
-                    String text = textField.getText();
+                    String text = textField.getValue();
                     int actualLine = textField.getActualLineIndex();
                     if (actualLine > 0) {
                         if (text.isEmpty()) {
@@ -180,7 +185,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                             updateTextWidgets();
                             moveUpLine(displayLine, textField, Integer.MAX_VALUE);
                             return true;
-                        } else if (textField.getCursor() <= 0) {
+                        } else if (textField.getCursorPosition() <= 0) {
                             String previousLine = currentTextLines.get(actualLine - 1);
                             clearChangedListeners();
                             currentTextLines.set(actualLine - 1, previousLine + text);
@@ -194,7 +199,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                 //delete will remove this line if the line is empty
                 // or append the next line to the end of this line if not empty
                 case 261 -> {
-                    String text = textField.getText();
+                    String text = textField.getValue();
                     int actualLine = textField.getActualLineIndex();
                     if (actualLine < currentTextLines.size() - 1) {
                         if (text.isEmpty()) {
@@ -203,14 +208,14 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                             updateTextWidgets();
                             textFields.get(displayLine).setFocused(true);
                             return true;
-                        } else if (textField.getCursor() >= text.length()) {
+                        } else if (textField.getCursorPosition() >= text.length()) {
                             String nextLine = currentTextLines.get(actualLine + 1);
                             clearChangedListeners();
                             currentTextLines.set(actualLine, text + nextLine);
                             currentTextLines.remove(actualLine + 1);
                             updateTextWidgets();
                             textFields.get(displayLine).setFocused(true);
-                            textFields.get(displayLine).setCursor(text.length(), false);
+                            textFields.get(displayLine).moveCursorTo(text.length(), false);
                             return true;
                         }
                     }
@@ -233,13 +238,13 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
                 }
                 //tab will insert only 1 space as a style choice
                 case 258 -> {
-                    charTyped(' ', 0);
+                    charTyped(new CharacterEvent(' '));
                     return true;
                 }
             }
-            return textField.keyPressed(keyCode, scanCode, modifiers);
+            return textField.keyPressed(event);
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     private void moveUpLine(int line, TextFieldWidgetWithIndex oldField, int cursor) {
@@ -252,10 +257,10 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
         } else {
             newField = textFields.get(line - 1);
             oldField.setFocused(false);
-            oldField.setCursorToStart(false);
+            oldField.moveCursorToStart(false);
         }
         newField.setFocused(true);
-        newField.setCursor(cursor, false);
+        newField.moveCursorTo(cursor, false);
     }
 
     private void moveDownLine(int line, TextFieldWidgetWithIndex oldField, int cursor) {
@@ -268,29 +273,29 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
         } else {
             newField = textFields.get(line + 1);
             oldField.setFocused(false);
-            oldField.setCursorToStart(false);
+            oldField.moveCursorToStart(false);
         }
         newField.setFocused(true);
-        newField.setCursor(cursor, false);
+        newField.moveCursorTo(cursor, false);
     }
 
     @Override
-    public boolean charTyped(final char chr, final int modifiers) {
+    public boolean charTyped(final CharacterEvent event) {
         var textField = getTextFieldFocused();
         if (textField != null) {
-            return textField.charTyped(chr, modifiers);
+            return textField.charTyped(event);
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyReleased(final int keyCode, final int scanCode, final int modifiers) {
+    public boolean keyReleased(final KeyEvent event) {
         var textField = getTextFieldFocused();
         if (textField != null) {
             setFocused(true);
-            return textField.keyReleased(keyCode, scanCode, modifiers);
+            return textField.keyReleased(event);
         }
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(event);
     }
 
     protected void updateTextWidgets() {
@@ -301,7 +306,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 
         //calculate space for line numbers
         int widthTest = Math.max(currentTextLines.size(), 100);
-        textOffset = MinecraftClient.getInstance().textRenderer.getWidth(String.valueOf(widthTest)) + 3;
+        textOffset = Minecraft.getInstance().font.width(String.valueOf(widthTest)) + 3;
 
         int amount = this.height / textHeight;
         for (int displayIndex = 0; displayIndex < amount; displayIndex++) {
@@ -319,13 +324,13 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 
         //set text for the line
         if (currentTextLines.size() > lineInActualText) {
-            textField.setText(currentTextLines.get(lineInActualText));
-            textField.setCursorToStart(false);
+            textField.setValue(currentTextLines.get(lineInActualText));
+            textField.moveCursorToStart(false);
         } else {
-            textField.setText("");
+            textField.setValue("");
         }
 
-        textField.setChangedListener((string) -> this.setTextOfActualTextLine(lineInActualText, string));
+        textField.setResponder((string) -> this.setTextOfActualTextLine(lineInActualText, string));
         return textField;
     }
 
@@ -353,8 +358,8 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 
     //set all text field change listeners to null
     private void clearChangedListeners() {
-        for (TextFieldWidget textField : textFields) {
-            textField.setChangedListener(null);
+        for (EditBox textField : textFields) {
+            textField.setResponder(null);
         }
     }
 
@@ -441,7 +446,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 
 
     public void setDimensions(int x, int y, int widthHeight) {
-        setDimensionsAndPosition((int) (widthHeight * 1.5), widthHeight, x, y);
+        setRectangle((int) (widthHeight * 1.5), widthHeight, x, y);
         updateTextWidgets();
     }
 
@@ -465,20 +470,20 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 //    }
 
     @Override
-    public void renderSimple(final DrawContext context, final int x, final int y, final int x2, final int y2) {
-        renderWidget(context, 0, 0, 0);
+    public void renderSimple(final GuiGraphicsExtractor context, final int x, final int y, final int x2, final int y2) {
+        extractWidgetRenderState(context, 0, 0, 0);
     }
 
     @Override
-    protected void renderWidget(final DrawContext context, final int mouseX, final int mouseY, final float delta) {
+    protected void extractWidgetRenderState(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final float delta) {
         //render the background as 2 fills one white and inflated by 1 more and one black
-        context.fill(getX() - 2, getY() - 2, getRight() + 2, getBottom() + 2, Colors.WHITE);
-        context.fill(getX() - 1, getY() - 1, getRight() + 1, getBottom() + 1, Colors.BLACK);
+        context.fill(getX() - 2, getY() - 2, getRight() + 2, getBottom() + 2, CommonColors.WHITE);
+        context.fill(getX() - 1, getY() - 1, getRight() + 1, getBottom() + 1, CommonColors.BLACK);
 
 
         //render each text field
-        for (TextFieldWidget textField : textFields) {
-            textField.render(context, mouseX, mouseY, delta);
+        for (EditBox textField : textFields) {
+            textField.extractRenderState(context, mouseX, mouseY, delta);
         }
 
         //line number separator
@@ -487,7 +492,7 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
     }
 
     @Override
-    protected void appendClickableNarrations(final NarrationMessageBuilder builder) {
+    protected void updateWidgetNarration(final NarrationElementOutput builder) {
 
     }
 
@@ -499,19 +504,14 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
             super(identifier, initialText, fileExtension);
         }
 
-//        @Override
-//        public boolean charTyped(final char chr, final int modifiers) {
-//            return false;
-//        }
-
         static DisplayOnly of(TextEditorWidget widget) {
             return new DisplayOnly(widget.identifier, widget.getText(), widget.fileExtension);
         }
 
         @Override
-        public void renderSimple(final DrawContext context, final int x, final int y, final int x2, final int y2) {
+        public void renderSimple(final GuiGraphicsExtractor context, final int x, final int y, final int x2, final int y2) {
             if (x != getX() || y != getY() || x2 != getRight() || y2 != getBottom()) {
-                setDimensionsAndPosition(x2 - x, y2 - y, x, y);
+                setRectangle(x2 - x, y2 - y, x, y);
                 updateTextWidgets();
             }
             if (System.currentTimeMillis() > lastTimeScrolled + 1000) {
@@ -522,25 +522,5 @@ public class TextEditorWidget extends ClickableWidget implements ExportableFileC
 
             super.renderSimple(context, x, y, x2, y2);
         }
-
-//        @Override
-//        public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
-//            switch (keyCode) {
-//                case 265, 264, 262, 263, 267, 266 -> {//navigation buttons only
-//                    return super.keyPressed(keyCode, scanCode, modifiers);
-//                }
-//                default -> {
-//                    return false;
-//                }
-//            }
-//        }
-//
-//        @Override
-//        @NotNull TextFieldWidgetWithIndex getTextFieldWidgetWithIndex(final int displayIndex) {
-//            var textField = super.getTextFieldWidgetWithIndex(displayIndex);
-//            textField.setTextPredicate((string) -> false);
-//            textField.setChangedListener(null);
-//            return textField;
-//        }
     }
 }

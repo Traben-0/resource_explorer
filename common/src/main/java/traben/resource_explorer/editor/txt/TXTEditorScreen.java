@@ -1,31 +1,35 @@
 package traben.resource_explorer.editor.txt;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.editor.ConfirmExportScreen;
 
 import java.util.Objects;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 
 import static traben.resource_explorer.ResourceExplorerClient.MOD_ID;
+
 
 public class TXTEditorScreen extends Screen {
     private final Screen parent;
 
     private final TextEditorWidget editorWidget;
-    private ButtonWidget validationButton = null;
+    private Button validationButton = null;
 
     public TXTEditorScreen(final Screen parent, final Identifier txtToEdit, final String text) throws IllegalArgumentException, NullPointerException {
         this(parent, txtToEdit, text, null);
     }
 
     public TXTEditorScreen(final Screen parent, final Identifier txtToEdit, final String text, @Nullable String fileExtension) throws IllegalArgumentException, NullPointerException {
-        super(Text.translatable(MOD_ID + ".txt_editor.title"));
+        super(Component.translatable(MOD_ID + ".txt_editor.title"));
         this.parent = parent;
 
         if (txtToEdit == null) throw new NullPointerException("[TXT Editor] Identifier was null");
@@ -44,82 +48,84 @@ public class TXTEditorScreen extends Screen {
     }
 
     @Override
-    public void close() {
+    public void onClose() {
         editorWidget.clear();
-        super.close();
+        super.onClose();
+    }
+
+    private void updateValidationMessage(Button button) {
+        if (editorWidget.isValidJson()) {
+            button.setMessage(Component.translatable("resource_explorer.txt_editor.validator.valid"));
+        } else {
+            button.setMessage(Component.translatable("resource_explorer.txt_editor.validator.invalid"));
+        }
     }
 
     @Override
     protected void init() {
         super.init();
         //init lower buttons
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("resource_explorer.png_editor.close"),
-                        (button) -> Objects.requireNonNull(client).setScreen(parent))
-                .dimensions((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20)
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("resource_explorer.png_editor.close"),
+                        (button) -> Objects.requireNonNull(minecraft).gui.setScreen(parent))
+                .bounds((int) (this.width * 0.1), (int) (this.height * 0.9), (int) (this.width * 0.2), 20)
                 .build());
 
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("resource_explorer.png_editor.export_button"),
-                        (button) -> Objects.requireNonNull(client).setScreen(
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("resource_explorer.png_editor.export_button"),
+                        (button) -> Objects.requireNonNull(minecraft).gui.setScreen(
                                 new ConfirmExportScreen(this, TextEditorWidget.DisplayOnly.of(editorWidget))))
-                .dimensions((int) (this.width * 0.6), (int) (this.height * 0.9), (int) (this.width * 0.3), 20)
-                .tooltip(Tooltip.of(Text.translatable("resource_explorer.png_editor.export_button.tooltip")))
+                .bounds((int) (this.width * 0.6), (int) (this.height * 0.9), (int) (this.width * 0.3), 20)
+                .tooltip(Tooltip.create(Component.translatable("resource_explorer.png_editor.export_button.tooltip")))
                 .build());
 
 
         //init editor
         editorWidget.setDimensions((int) (width * 0.1), (int) (height * 0.1), editorSize());
-        this.addDrawableChild(editorWidget);
+        this.addRenderableWidget(editorWidget);
 
 
         int secondButtonRowX = getButtonAreaLeft();
         int secondButtonRowWidth = 100;
         //reset button
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("resource_explorer.txt_editor.reset"),
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("resource_explorer.txt_editor.reset"),
                         (button) -> {
                             clearValidationButton();
                             editorWidget.resetText();
                         })
-                .dimensions(secondButtonRowX, (int) (this.height * 0.1), secondButtonRowWidth, 20)
-                .tooltip(Tooltip.of(Text.translatable("resource_explorer.txt_editor.reset.tooltip")))
+                .bounds(secondButtonRowX, (int) (this.height * 0.1), secondButtonRowWidth, 20)
+                .tooltip(Tooltip.create(Component.translatable("resource_explorer.txt_editor.reset.tooltip")))
                 .build());
 
-        this.addDrawableChild(ButtonWidget.builder(
-                        Text.translatable("resource_explorer.txt_editor.clear"),
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("resource_explorer.txt_editor.clear"),
                         (button) -> {
                             clearValidationButton();
                             editorWidget.clearText();
                         })
-                .dimensions(secondButtonRowX, (int) (this.height * 0.2), secondButtonRowWidth, 20)
-                .tooltip(Tooltip.of(Text.translatable("resource_explorer.txt_editor.clear.tooltip")))
+                .bounds(secondButtonRowX, (int) (this.height * 0.2), secondButtonRowWidth, 20)
+                .tooltip(Tooltip.create(Component.translatable("resource_explorer.txt_editor.clear.tooltip")))
                 .build());
 
         if (editorWidget.isJsonFormat()) {
 
-            validationButton = this.addDrawableChild(ButtonWidget.builder(
-                            Text.translatable("resource_explorer.txt_editor.validator"),
-                            (button) -> {
-                                if (editorWidget.isValidJson()) {
-                                    button.setMessage(Text.translatable("resource_explorer.txt_editor.validator.valid"));
-                                } else {
-                                    button.setMessage(Text.translatable("resource_explorer.txt_editor.validator.invalid"));
-                                }
-                            })
-                    .dimensions(secondButtonRowX, (int) (this.height * 0.5), secondButtonRowWidth, 20)
-                    .tooltip(Tooltip.of(Text.translatable("resource_explorer.txt_editor.validator.tooltip")))
+            validationButton = this.addRenderableWidget(Button.builder(
+                            Component.translatable("resource_explorer.txt_editor.validator"),
+                            this::updateValidationMessage)
+                    .bounds(secondButtonRowX, (int) (this.height * 0.5), secondButtonRowWidth, 20)
+                    .tooltip(Tooltip.create(Component.translatable("resource_explorer.txt_editor.validator.tooltip")))
                     .build());
 
-            this.addDrawableChild(ButtonWidget.builder(
-                            Text.translatable("resource_explorer.txt_editor.format"),
+            this.addRenderableWidget(Button.builder(
+                            Component.translatable("resource_explorer.txt_editor.format"),
                             (button) -> {
                                 //set validation button to show outcome
-                                validationButton.onPress();
+                                updateValidationMessage(validationButton);
                                 editorWidget.formatText();
                             })
-                    .dimensions(secondButtonRowX, (int) (this.height * 0.4), secondButtonRowWidth, 20)
-                    .tooltip(Tooltip.of(Text.translatable("resource_explorer.txt_editor.format.tooltip")))
+                    .bounds(secondButtonRowX, (int) (this.height * 0.4), secondButtonRowWidth, 20)
+                    .tooltip(Tooltip.create(Component.translatable("resource_explorer.txt_editor.format.tooltip")))
                     .build());
 
         } else {
@@ -130,18 +136,18 @@ public class TXTEditorScreen extends Screen {
 
     private void clearValidationButton() {
         if (validationButton != null)
-            validationButton.setMessage(Text.translatable("resource_explorer.txt_editor.validator"));
+            validationButton.setMessage(Component.translatable("resource_explorer.txt_editor.validator"));
     }
 
     @Override
-    public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (!editorWidget.isHovered()) editorWidget.clearFocusedFields();
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
-        var result = super.keyPressed(keyCode, scanCode, modifiers);
+    public boolean keyPressed(final KeyEvent event) {
+        var result = super.keyPressed(event);
         if (result && editorWidget.isFocused()) {
             clearValidationButton();
         }
@@ -149,8 +155,8 @@ public class TXTEditorScreen extends Screen {
     }
 
     @Override
-    public boolean charTyped(final char chr, final int modifiers) {
-        var result = super.charTyped(chr, modifiers);
+    public boolean charTyped(final CharacterEvent event) {
+        var result = super.charTyped(event);
         if (result && editorWidget.isFocused()) {
             clearValidationButton();
         }
@@ -171,14 +177,14 @@ public class TXTEditorScreen extends Screen {
 //    }
 
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
         //title
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 16777215);
+        context.centeredText(this.font, this.title, this.width / 2, 8, -1);
 
         //file location
-        context.drawTextWithShadow(this.textRenderer, Text.of(editorWidget.getOriginalAssetIdentifier().toString()), editorWidget.getX(), editorWidget.getBottom() + 8, Colors.GRAY);
+        context.text(this.font, Component.nullToEmpty(editorWidget.getOriginalAssetIdentifier().toString()), editorWidget.getX(), editorWidget.getBottom() + 8, CommonColors.GRAY);
     }
 
 

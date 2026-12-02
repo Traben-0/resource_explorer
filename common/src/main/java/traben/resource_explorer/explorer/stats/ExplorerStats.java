@@ -1,7 +1,7 @@
 package traben.resource_explorer.explorer.stats;
 
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFileEntry;
 
 public class ExplorerStats {
@@ -67,9 +67,9 @@ public class ExplorerStats {
 
         //by resourcepack
         if (isFile) {
-            incrementMap(totalPerResourcepack, entry.resource.getPackId());
+            incrementMap(totalPerResourcepack, entry.resource.sourcePackId());
             if (isTexture)
-                incrementMap(totalTexturesPerResourcepack, entry.resource.getPackId());
+                incrementMap(totalTexturesPerResourcepack, entry.resource.sourcePackId());
         }
 
     }

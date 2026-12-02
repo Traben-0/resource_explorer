@@ -1,13 +1,8 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.CharacterEvent;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.ResourceExplorerClient;
 import traben.resource_explorer.editor.png.PNGEditorScreen;
@@ -19,51 +14,59 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 public class CreateResourceDisplayEntry extends DisplayEntry {
 
     final String identifierPrefix;
-    final List<ClickableWidget> widgets = new ArrayList<>();
-    private final TextFieldWidget textInput = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 150, 20, Text.of("..."));
-    private final TextFieldWidget widthInput = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 150, 20, Text.of("width..."));
-    private final TextFieldWidget heightInput = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 150, 20, Text.of("height..."));
-    private final ButtonWidget pngButton;
-    private final ButtonWidget txtButton;
-    private final ButtonWidget jsonButton;
-    private final ButtonWidget propertiesButton;
-    private final ButtonWidget createButton;
+    final List<AbstractWidget> widgets = new ArrayList<>();
+    private final EditBox textInput = new EditBox(Minecraft.getInstance().font, 150, 20, Component.nullToEmpty("..."));
+    private final EditBox widthInput = new EditBox(Minecraft.getInstance().font, 150, 20, Component.nullToEmpty("width..."));
+    private final EditBox heightInput = new EditBox(Minecraft.getInstance().font, 150, 20, Component.nullToEmpty("height..."));
+    private final Button pngButton;
+    private final Button txtButton;
+    private final Button jsonButton;
+    private final Button propertiesButton;
+    private final Button createButton;
 
     public CreateResourceDisplayEntry(ExplorerScreen screen) {
         identifierPrefix = screen.cumulativePath
                 .replaceFirst("assets/", "")
                 .replaceFirst("/", ":");
-        pngButton = ButtonWidget.builder(Text.of("png"), (button) -> setPNG())
-                .dimensions(0, 0, 50, 20).build();
-        txtButton = ButtonWidget.builder(Text.of("txt"), (button) -> setTXT())
-                .dimensions(0, 0, 50, 20).build();
-        jsonButton = ButtonWidget.builder(Text.of("json"), (button) -> setJSON())
-                .dimensions(0, 0, 50, 20).build();
-        propertiesButton = ButtonWidget.builder(Text.of("properties"), (button) -> setPROPERTIES())
-                .dimensions(0, 0, 50, 20).build();
-        createButton = ButtonWidget.builder(Text.translatable("resource_explorer.explorer.create"), (button) -> {
-            if (!textInput.getText().isEmpty()) {
+        pngButton = Button.builder(Component.nullToEmpty("png"), (button) -> setPNG())
+                .bounds(0, 0, 50, 20).build();
+        txtButton = Button.builder(Component.nullToEmpty("txt"), (button) -> setTXT())
+                .bounds(0, 0, 50, 20).build();
+        jsonButton = Button.builder(Component.nullToEmpty("json"), (button) -> setJSON())
+                .bounds(0, 0, 50, 20).build();
+        propertiesButton = Button.builder(Component.nullToEmpty("properties"), (button) -> setPROPERTIES())
+                .bounds(0, 0, 50, 20).build();
+        createButton = Button.builder(Component.translatable("resource_explorer.explorer.create"), (button) -> {
+            if (!textInput.getValue().isEmpty()) {
                 String txtExtension = getTxtExtensionChoice();
                 try {
                     if (txtExtension == null) {
-                        openPNGEditorScreen(screen, (str) -> button.setMessage(Text.translatable(str)));
+                        openPNGEditorScreen(screen, (str) -> button.setMessage(Component.translatable(str)));
                     } else {
-                        openTXTEditorScreen(screen, txtExtension, (str) -> button.setMessage(Text.translatable(str)));
+                        openTXTEditorScreen(screen, txtExtension, (str) -> button.setMessage(Component.translatable(str)));
                     }
                 } catch (Exception e) {
                     ResourceExplorerClient.log("create file failed: " + e.getMessage());
                     button.active = false;
-                    button.setMessage(Text.translatable("resource_explorer.explorer.create.fail2"));
+                    button.setMessage(Component.translatable("resource_explorer.explorer.create.fail2"));
                 }
             } else {
-                button.setMessage(Text.translatable("resource_explorer.explorer.create.fail"));
+                button.setMessage(Component.translatable("resource_explorer.explorer.create.fail"));
             }
 
-        }).dimensions(0, 0, 150, 20).build();
+        }).bounds(0, 0, 150, 20).build();
 
         widgets.add(textInput);
         widgets.add(widthInput);
@@ -76,9 +79,9 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
     }
 
     void openTXTEditorScreen(Screen parent, String txtExtension, Consumer<String> setMessage) {
-        Optional<Identifier> validated = Identifier.validate(identifierPrefix + textInput.getText() + txtExtension).result();
+        Optional<Identifier> validated = Identifier.read(identifierPrefix + textInput.getValue() + txtExtension).result();
         if (validated.isPresent()) {
-            MinecraftClient.getInstance().setScreen(new TXTEditorScreen(parent, validated.get(),
+            Minecraft.getInstance().gui.setScreen(new TXTEditorScreen(parent, validated.get(),
                     ".json".equals(txtExtension) ? "{\n\n}" : "", txtExtension));
         } else {
             ResourceExplorerClient.log("text resource creation invalid");
@@ -87,7 +90,7 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
     }
 
     void openPNGEditorScreen(Screen parent, Consumer<String> setMessage) {
-        Optional<Identifier> validated = Identifier.validate(identifierPrefix + textInput.getText() + ".png").result();
+        Optional<Identifier> validated = Identifier.read(identifierPrefix + textInput.getValue() + ".png").result();
         var width = getInputWidth();
         var height = getInputHeight();
         if (validated.isEmpty()) {
@@ -98,7 +101,7 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
             setMessage.accept("resource_explorer.explorer.create.fail_height");
         } else {
             try {
-                MinecraftClient.getInstance().setScreen(new PNGEditorScreen(parent, validated.get(),
+                Minecraft.getInstance().gui.setScreen(new PNGEditorScreen(parent, validated.get(),
                         () -> ResourceExplorerClient.getEmptyNativeImage(width, height)));
             } catch (IOException e) {
                 ResourceExplorerClient.log("image resource creation failed: " + e.getMessage());
@@ -147,19 +150,19 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
         return null;
     }
 
-    ButtonWidget getPngButton() {
+    Button getPngButton() {
         return pngButton;
     }
 
-    ButtonWidget getTxtButton() {
+    Button getTxtButton() {
         return txtButton;
     }
 
-    ButtonWidget getJsonButton() {
+    Button getJsonButton() {
         return jsonButton;
     }
 
-    ButtonWidget getPropertiesButton() {
+    Button getPropertiesButton() {
         return propertiesButton;
     }
 
@@ -172,7 +175,7 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
 
     Integer getInputWidth() {
         try {
-            return Integer.parseInt(widthInput.getText());
+            return Integer.parseInt(widthInput.getValue());
         } catch (Exception e) {
             return null;
         }
@@ -180,7 +183,7 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
 
     Integer getInputHeight() {
         try {
-            return Integer.parseInt(heightInput.getText());
+            return Integer.parseInt(heightInput.getValue());
         } catch (Exception e) {
             return null;
         }
@@ -193,27 +196,27 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         focusHovered();
-        for (ClickableWidget widget : widgets) {
+        for (AbstractWidget widget : widgets) {
             if (widget.isHovered() && widget.active) {
-                return widget.mouseClicked(mouseX, mouseY, button);
+                return widget.mouseClicked(event, doubleClick);
             }
         }
         return false;
     }
 
     void focusHovered() {
-        for (ClickableWidget widget : widgets) {
+        for (AbstractWidget widget : widgets) {
             widget.setFocused(widget.isHovered());
         }
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        for (ClickableWidget widget : widgets) {
+    public boolean mouseReleased(final MouseButtonEvent event) {
+        for (AbstractWidget widget : widgets) {
             if (widget.isHovered()) {
-                return widget.mouseReleased(mouseX, mouseY, button);
+                return widget.mouseReleased(event);
             }
         }
         return false;
@@ -221,45 +224,47 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
 
 
     @Override
-    public boolean charTyped(char chr, int modifiers) {
-        for (ClickableWidget widget : widgets) {
+    public boolean charTyped(final CharacterEvent event) {
+        for (AbstractWidget widget : widgets) {
             if (widget.isFocused()) {
-                return widget.charTyped(chr, modifiers);
+                return widget.charTyped(event);
             }
         }
-        return super.charTyped(chr, modifiers);
+        return super.charTyped(event);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        for (ClickableWidget widget : widgets) {
+    public boolean keyPressed(final KeyEvent event) {
+        for (AbstractWidget widget : widgets) {
             if (widget.isFocused()) {
-                return widget.keyPressed(keyCode, scanCode, modifiers);
+                return widget.keyPressed(event);
             }
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        for (ClickableWidget widget : widgets) {
+    public boolean keyReleased(final KeyEvent event) {
+        for (AbstractWidget widget : widgets) {
             if (widget.isFocused()) {
-                return widget.keyReleased(keyCode, scanCode, modifiers);
+                return widget.keyReleased(event);
             }
         }
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(event);
     }
 
     @Override
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        final int y = getContentY();
+        final int x = getX();
         int displayX = x + 8;
         int displayY = y + 8;
 
         int offset = 0;
 
-        offset = drawWidget(textInput, Text.translatable("resource_explorer.explorer.file_name"), context, offset, displayX, displayY, mouseX, mouseY);
+        offset = drawWidget(textInput, Component.translatable("resource_explorer.explorer.file_name"), context, offset, displayX, displayY, mouseX, mouseY);
 
-        offset = drawWidget(pngButton, Text.translatable("resource_explorer.explorer.tile_type"), context, offset, displayX, displayY, mouseX, mouseY);
+        offset = drawWidget(pngButton, Component.translatable("resource_explorer.explorer.tile_type"), context, offset, displayX, displayY, mouseX, mouseY);
         drawWidgetOnly(txtButton, context, offset - 33, displayX + 68, displayY, mouseX, mouseY);
 
         drawWidgetOnly(jsonButton, context, offset, displayX, displayY, mouseX, mouseY);
@@ -267,14 +272,14 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
         offset += 33;
 
         if (widthInput.active) {
-            offset = drawWidget(widthInput, Text.translatable("resource_explorer.explorer.width"), context, offset, displayX, displayY, mouseX, mouseY);
-            offset = drawWidget(heightInput, Text.translatable("resource_explorer.explorer.height"), context, offset, displayX, displayY, mouseX, mouseY);
+            offset = drawWidget(widthInput, Component.translatable("resource_explorer.explorer.width"), context, offset, displayX, displayY, mouseX, mouseY);
+            offset = drawWidget(heightInput, Component.translatable("resource_explorer.explorer.height"), context, offset, displayX, displayY, mouseX, mouseY);
         } else {
-            offset = drawWidgetSubtleText(widthInput, Text.translatable("resource_explorer.explorer.width"), context, offset, displayX, displayY, mouseX, mouseY);
-            offset = drawWidgetSubtleText(heightInput, Text.translatable("resource_explorer.explorer.height"), context, offset, displayX, displayY, mouseX, mouseY);
+            offset = drawWidgetSubtleText(widthInput, Component.translatable("resource_explorer.explorer.width"), context, offset, displayX, displayY, mouseX, mouseY);
+            offset = drawWidgetSubtleText(heightInput, Component.translatable("resource_explorer.explorer.height"), context, offset, displayX, displayY, mouseX, mouseY);
         }
 
-        drawWidget(createButton, Text.translatable("resource_explorer.explorer.create_file"), context, offset, displayX, displayY, mouseX, mouseY);
+        drawWidget(createButton, Component.translatable("resource_explorer.explorer.create_file"), context, offset, displayX, displayY, mouseX, mouseY);
     }
 
     @Override

@@ -1,8 +1,8 @@
 package traben.resource_explorer.mixin;
 
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import traben.resource_explorer.REConfig;
 
 
-@Mixin(MinecraftClient.class)
+@Mixin(Minecraft.class)
 public abstract class MinecraftClientMixin {
 
 
@@ -18,8 +18,8 @@ public abstract class MinecraftClientMixin {
     private Throwable re$exception = null;
 
     @ModifyArg(
-            method = "onResourceReloadFailure",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resource/ResourceReloadLogger;recover(Ljava/lang/Throwable;)V"),
+            method = "clearResourcePacksOnError",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ResourceLoadStateTracker;startRecovery(Ljava/lang/Throwable;)V"),
             index = 0
     )
     private Throwable re$captureThrowable(Throwable throwable) {
@@ -28,13 +28,13 @@ public abstract class MinecraftClientMixin {
     }
 
     @ModifyArg(
-            method = "showResourceReloadFailureToast",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/toast/SystemToast;show(Lnet/minecraft/client/toast/ToastManager;Lnet/minecraft/client/toast/SystemToast$Type;Lnet/minecraft/text/Text;Lnet/minecraft/text/Text;)V"),
+            method = "addResourcePackLoadFailToast",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/SystemToast;addOrUpdate(Lnet/minecraft/client/gui/components/toasts/ToastManager;Lnet/minecraft/client/gui/components/toasts/SystemToast$SystemToastId;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V"),
             index = 3
     )
-    private Text re$mixin(Text title) {
+    private Component re$mixin(Component title) {
         if (re$exception != null && title == null && re$exception.getMessage() != null) {
-            return Text.of(re$exception.getMessage());
+            return Component.nullToEmpty(re$exception.getMessage());
         }
         return title;
     }

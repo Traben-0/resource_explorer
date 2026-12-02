@@ -1,18 +1,17 @@
 package traben.resource_explorer;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.resource.Resource;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.InputStream;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
 
 public class ResourceExplorerClient {
 
@@ -40,7 +39,7 @@ public class ResourceExplorerClient {
     @Nullable
     public static NativeImage getNativeImageElseNull(final Identifier identifier) {
         if (identifier == null) return null;
-        Optional<Resource> resource = MinecraftClient.getInstance().getResourceManager().getResource(identifier);
+        Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(identifier);
         return resource.map(ResourceExplorerClient::getNativeImageElseNull).orElse(null);
     }
 
@@ -49,7 +48,7 @@ public class ResourceExplorerClient {
         if (pngResource == null) return null;
         NativeImage img;
         try {
-            InputStream in = pngResource.getInputStream();
+            InputStream in = pngResource.open();
             try {
                 img = NativeImage.read(in);
                 in.close();
@@ -85,8 +84,8 @@ public class ResourceExplorerClient {
 
         //reading resources has some... affects to minecraft's resource system
         //thus a resource reload is required to fix everything up
-        MinecraftClient.getInstance().setScreen(explorerExit);
-        MinecraftClient.getInstance().reloadResources();
+        Minecraft.getInstance().gui.setScreen(explorerExit);
+        Minecraft.getInstance().reloadResourcePacks();
         if (explorerExit instanceof REConfig.REConfigScreen configScreen) {
             configScreen.tempConfig.filterMode = REConfig.getInstance().filterMode;
             configScreen.reset();

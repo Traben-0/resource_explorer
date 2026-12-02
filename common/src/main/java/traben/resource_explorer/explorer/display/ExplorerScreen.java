@@ -1,16 +1,7 @@
 package traben.resource_explorer.explorer.display;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.KeyEvent;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.REConfig;
@@ -20,8 +11,18 @@ import traben.resource_explorer.explorer.display.resources.ResourceListWidget;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceEntry;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFolderEntry;
 import traben.resource_explorer.explorer.stats.ExplorerStats;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 
 public class ExplorerScreen extends Screen {
 
@@ -35,12 +36,12 @@ public class ExplorerScreen extends Screen {
     @Nullable
     public final ExplorerScreen reParent;
     public final String cumulativePath;
-    final TextFieldWidget searchBar = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 200, 20, Text.of(""));
+    final EditBox searchBar = new EditBox(Minecraft.getInstance().font, 200, 20, Component.nullToEmpty(""));
     public ResourceFolderEntry resourceFolder;
     private ResourceListWidget fileList;
-    private ButtonWidget searchButton = null;
+    private Button searchButton = null;
     public ExplorerScreen(Screen vanillaParent) {
-        super(Text.translatable("resource_explorer.title"));
+        super(Component.translatable("resource_explorer.title"));
         this.cumulativePath = "";
         assertOptionsBackgroundTextureBeforeSearch();
         this.resourceFolder = ResourceFolderEntry.getRoot();
@@ -51,7 +52,7 @@ public class ExplorerScreen extends Screen {
     }
 
     public ExplorerScreen(@NotNull ExplorerScreen reParent, ResourceFolderEntry resourceFolder, String cumulativePath) {
-        super(Text.translatable("resource_explorer.title"));
+        super(Component.translatable("resource_explorer.title"));
         this.cumulativePath = cumulativePath;
         this.resourceFolder = resourceFolder;
         this.reParent = reParent;
@@ -65,23 +66,23 @@ public class ExplorerScreen extends Screen {
     //normally not an issue but at-least 1 mod I know of removes the options background from the options screen
     //meaning it does not get registered before the search breaks textures
     private void assertOptionsBackgroundTextureBeforeSearch() {
-        assertTexture(Identifier.of("minecraft:textures/gui/options_background.png"));
-        assertTexture(Identifier.of("widget/scroller"));
-        assertTexture(Identifier.of("widget/scroller_background"));
-        assertTexture(Identifier.of("textures/gui/menu_list_background.png"));
-        assertTexture(Identifier.of("textures/gui/inworld_menu_list_background.png"));
-        assertTexture(Identifier.of("textures/gui/menu_background.png"));
-        assertTexture(Identifier.of("textures/gui/header_separator.png"));
-        assertTexture(Identifier.of("textures/gui/footer_separator.png"));
-        assertTexture(Identifier.of("textures/gui/inworld_menu_background.png"));
-        assertTexture(Identifier.of("textures/gui/inworld_header_separator.png"));
-        assertTexture(Identifier.of("textures/gui/inworld_footer_separator.png"));
+        assertTexture(Identifier.parse("minecraft:textures/gui/options_background.png"));
+        assertTexture(Identifier.parse("widget/scroller"));
+        assertTexture(Identifier.parse("widget/scroller_background"));
+        assertTexture(Identifier.parse("textures/gui/menu_list_background.png"));
+        assertTexture(Identifier.parse("textures/gui/inworld_menu_list_background.png"));
+        assertTexture(Identifier.parse("textures/gui/menu_background.png"));
+        assertTexture(Identifier.parse("textures/gui/header_separator.png"));
+        assertTexture(Identifier.parse("textures/gui/footer_separator.png"));
+        assertTexture(Identifier.parse("textures/gui/inworld_menu_background.png"));
+        assertTexture(Identifier.parse("textures/gui/inworld_header_separator.png"));
+        assertTexture(Identifier.parse("textures/gui/inworld_footer_separator.png"));
     }
 
     private static void assertTexture(Identifier id) {
         NativeImage background = ResourceExplorerClient.getNativeImageElseNull(id);
         if (background == null) return;
-        MinecraftClient.getInstance().getTextureManager().registerTexture(id, new NativeImageBackedTexture(null, background));
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(null, background));
     }
 
     public List<ResourceEntry> getContentOfDirectoryAccordingToSearch() {
@@ -89,93 +90,94 @@ public class ExplorerScreen extends Screen {
     }
 
     void doSearch() {
-        searchTerm = searchBar.getText();
-        this.clearAndInit();
+        searchTerm = searchBar.getValue();
+        this.rebuildWidgets();
     }
 
     @Override
-    public boolean keyPressed(final int keyCode, final int scanCode, final int modifiers) {
+    public boolean keyPressed(final KeyEvent event) {
+        final int keyCode = event.key();
         if (keyCode == 257 && searchBar.isFocused()) {
             doSearch();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
-    public boolean keyReleased(final int keyCode, final int scanCode, final int modifiers) {
+    public boolean keyReleased(final KeyEvent event) {
         testSearchButtonActive();
-        return super.keyReleased(keyCode, scanCode, modifiers);
+        return super.keyReleased(event);
     }
 
     @Override
-    public boolean mouseReleased(final double mouseX, final double mouseY, final int button) {
+    public boolean mouseReleased(final MouseButtonEvent event) {
         testSearchButtonActive();
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private void testSearchButtonActive() {
         if (searchButton == null) return;
-        searchButton.active = (!searchTerm.equals(searchBar.getText()) || filterChoice != REConfig.getInstance().filterMode);
+        searchButton.active = (!searchTerm.equals(searchBar.getValue()) || filterChoice != REConfig.getInstance().filterMode);
     }
 
     protected void init() {
         if (currentDisplay == null) {
-            currentDisplay = new SingleDisplayWidget(client, 200, this.height, resourceFolder.getDetailEntryIfRoot());
+            currentDisplay = new SingleDisplayWidget(minecraft, 200, this.height, resourceFolder.getDetailEntryIfRoot());
         }
 
-        this.fileList = new ResourceListWidget(this.client, this, 200, this.height);
-        this.fileList.setX(this.width / 2 - 4 - 200);
-        this.addSelectableChild(this.fileList);
+        this.fileList = new ResourceListWidget(this.minecraft, this, 200, this.height);
+        this.fileList.updateSizeAndPosition(200, this.height - 83, this.width / 2 - 4 - 200, 32);
+        this.addWidget(this.fileList);
 
         currentDisplay.setDimensions(width / 2 + 4, 200, this.height);
-        this.addSelectableChild(currentDisplay);
+        this.addWidget(currentDisplay);
 
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable("resource_explorer.explorer.exit"),
-                (button) -> this.close()).dimensions(this.width / 2 + 104, this.height - 24, 98, 20).build());
+        this.addRenderableWidget(Button.builder(Component.translatable("resource_explorer.explorer.exit"),
+                (button) -> this.onClose()).bounds(this.width / 2 + 104, this.height - 24, 98, 20).build());
 
 
         //search bar
         searchBar.setPosition(this.width / 2 - 4 - 200, this.height - 48);
-        searchBar.setText(searchTerm);
-        this.addDrawableChild(searchBar);
+        searchBar.setValue(searchTerm);
+        this.addRenderableWidget(searchBar);
 
         //search button
-        searchButton = this.addDrawableChild(ButtonWidget.builder(Text.translatable("resource_explorer.explorer.search"), (button) -> {
+        searchButton = this.addRenderableWidget(Button.builder(Component.translatable("resource_explorer.explorer.search"), (button) -> {
             REConfig.getInstance().filterMode = filterChoice;
             REConfig.saveConfig();
             doSearch();
-        }).dimensions(this.width / 2 - 4 - 46, this.height - 24, 46, 20).build());
+        }).bounds(this.width / 2 - 4 - 46, this.height - 24, 46, 20).build());
 
         //filter
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable(REConfig.getInstance().filterMode.getKey()), (button) -> {
+        this.addRenderableWidget(Button.builder(Component.translatable(REConfig.getInstance().filterMode.getKey()), (button) -> {
                     filterChoice = filterChoice.next();
-                    button.setMessage(Text.translatable(filterChoice.getKey()));
-                }).dimensions(this.width / 2 - 4 - 200, this.height - 24, 150, 20)
-                .tooltip(Tooltip.of(Text.translatable("resource_explorer.explorer.apply_warn"))).build());
+                    button.setMessage(Component.translatable(filterChoice.getKey()));
+                }).bounds(this.width / 2 - 4 - 200, this.height - 24, 150, 20)
+                .tooltip(Tooltip.create(Component.translatable("resource_explorer.explorer.apply_warn"))).build());
 
         //settings
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable("resource_explorer.explorer.settings"), (button) -> {
-            this.close();
-            MinecraftClient.getInstance().setScreen(new REConfig.REConfigScreen(this));
-        }).dimensions(this.width / 2 + 4, this.height - 24, 98, 20).build());
+        this.addRenderableWidget(Button.builder(Component.translatable("resource_explorer.explorer.settings"), (button) -> {
+            this.onClose();
+            Minecraft.getInstance().gui.setScreen(new REConfig.REConfigScreen(this));
+        }).bounds(this.width / 2 + 4, this.height - 24, 98, 20).build());
 
         //stats
-        this.addDrawableChild(ButtonWidget.builder(Text.translatable("resource_explorer.explorer.stats"), (button) -> {
-            if (currentStats != null) MinecraftClient.getInstance().setScreen(currentStats.getAsScreen(this));
-        }).dimensions(this.width / 2 + 4, this.height - 48, 98, 20).build());
+        this.addRenderableWidget(Button.builder(Component.translatable("resource_explorer.explorer.stats"), (button) -> {
+            if (currentStats != null) Minecraft.getInstance().gui.setScreen(currentStats.getAsScreen(this));
+        }).bounds(this.width / 2 + 4, this.height - 48, 98, 20).build());
     }
 
 
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
 
-        this.fileList.render(context, mouseX, mouseY, delta);
+        this.fileList.extractRenderState(context, mouseX, mouseY, delta);
         if (currentDisplay != null)
-            currentDisplay.render(context, mouseX, mouseY, delta);
+            currentDisplay.extractRenderState(context, mouseX, mouseY, delta);
 
-        context.drawCenteredTextWithShadow(this.textRenderer, this.title, this.width / 2, 8, 16777215);
-        context.drawCenteredTextWithShadow(this.textRenderer, Text.of(cumulativePath), this.width / 2, 20, Colors.GRAY);
+        context.centeredText(this.font, this.title, this.width / 2, 8, -1);
+        context.centeredText(this.font, Component.nullToEmpty(cumulativePath), this.width / 2, 20, CommonColors.GRAY);
     }
 
 //1.20.5
@@ -184,9 +186,9 @@ public class ExplorerScreen extends Screen {
 //    }
 
     @Override
-    public void close() {
+    public void onClose() {
         this.fileList.close();
-        super.close();
+        super.onClose();
 
         resourceFolder = null;
 
