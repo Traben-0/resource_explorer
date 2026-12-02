@@ -1,4 +1,7 @@
 
+[v1.4]
+- update to 26.3
+
 [v1.3]
 - updated to 1.21.3
 - added more concurrent export preventions as well as display messages to inform users of an export in progress when attempting to export again
