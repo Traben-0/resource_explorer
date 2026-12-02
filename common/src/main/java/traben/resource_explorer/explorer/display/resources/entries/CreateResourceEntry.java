@@ -1,15 +1,15 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 import traben.resource_explorer.explorer.display.detail.entries.CreateResourceDisplayEntry;
 
 public class CreateResourceEntry extends ResourceEntry {
     private final ExplorerScreen screen;
-    private final Identifier icon = Identifier.of("resource_explorer:textures/file_add.png");
+    private final Identifier icon = Identifier.parse("resource_explorer:textures/file_add.png");
 
     public CreateResourceEntry(ExplorerScreen screen) {
         this.screen = screen;
@@ -27,17 +27,17 @@ public class CreateResourceEntry extends ResourceEntry {
 
     @Override
     String getDisplayName() {
-        return Text.translatable("resource_explorer.explorer.create_resource").getString();
+        return Component.translatable("resource_explorer.explorer.create_resource").getString();
     }
 
     @Override
-    OrderedText getDisplayText() {
-        return Text.of(getDisplayName()).asOrderedText();
+    FormattedCharSequence getDisplayText() {
+        return Component.nullToEmpty(getDisplayName()).getVisualOrderText();
     }
 
     @Override
-    Text[] getExtraText(boolean smallMode) {
-        return new Text[0];
+    Component[] getExtraText(boolean smallMode) {
+        return new Component[0];
     }
 
     @Override

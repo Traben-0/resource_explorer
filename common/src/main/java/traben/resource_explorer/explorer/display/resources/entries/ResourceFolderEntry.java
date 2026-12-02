@@ -1,10 +1,6 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
 import it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.REConfig;
 import traben.resource_explorer.ResourceExplorerClient;
@@ -16,6 +12,10 @@ import traben.resource_explorer.explorer.stats.ExplorerStats;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 
 public class ResourceFolderEntry extends ResourceEntry {
 
@@ -25,7 +25,7 @@ public class ResourceFolderEntry extends ResourceEntry {
     private final Object2ObjectLinkedOpenHashMap<String, ResourceFolderEntry> subFolders = new Object2ObjectLinkedOpenHashMap<>();
 
     private final String displayName;
-    private final OrderedText displayText;
+    private final FormattedCharSequence displayText;
     private final boolean isRootDirectory;
     public Identifier contentIcon = null;
     private Identifier folderIcon = null;
@@ -35,14 +35,14 @@ public class ResourceFolderEntry extends ResourceEntry {
 
     public ResourceFolderEntry(String folderName) {
         this.displayName = folderName;
-        this.displayText = trimmedTextToWidth(folderName).asOrderedText();
+        this.displayText = trimmedTextToWidth(folderName).getVisualOrderText();
         isRootDirectory = false;
     }
 
     private ResourceFolderEntry(List<ResourceEntry> initEntries) {
         isRootDirectory = true;
         this.displayName = "";
-        this.displayText = Text.of("").asOrderedText();
+        this.displayText = Component.nullToEmpty("").getVisualOrderText();
         for (ResourceEntry entry : initEntries) {
             if (entry instanceof ResourceFolderEntry folder) {
                 addSubFolder(folder);
@@ -91,13 +91,13 @@ public class ResourceFolderEntry extends ResourceEntry {
     }
 
     @Override
-    OrderedText getDisplayText() {
+    FormattedCharSequence getDisplayText() {
         return displayText;
     }
 
     @Override
-    public Text[] getExtraText(boolean smallMode) {
-        ArrayList<Text> text = new ArrayList<>();
+    public Component[] getExtraText(boolean smallMode) {
+        ArrayList<Component> text = new ArrayList<>();
 
         int sizeFolders = countOfFolderMatchingFilterAndSearch(ExplorerScreen.getSearchTerm());
         if (sizeFolders > 0) {
@@ -117,11 +117,11 @@ public class ResourceFolderEntry extends ResourceEntry {
             text.add(trimmedTextToWidth(" " + sizeFiles + " " + fileWord));
         }
 
-        if (smallMode && text.size() >= 2) return text.toArray(new Text[0]);
+        if (smallMode && text.size() >= 2) return text.toArray(new Component[0]);
 
         if (ExplorerUtils.ICON_FOLDER_BUILT.equals(folderIcon))
             text.add(trimmedTextToWidth("§8§o " + translated("resource_explorer.detail.built_msg")));
-        return text.toArray(new Text[0]);
+        return text.toArray(new Component[0]);
     }
 
     @Override
@@ -380,21 +380,21 @@ public class ResourceFolderEntry extends ResourceEntry {
         String path = "fabric-api".equals(getDisplayName()) ? parent.cumulativePath : parent.cumulativePath + getDisplayName() + "/";
 
 //        LinkedList<REResourceEntry> content = getContent();
-        MinecraftClient.getInstance().setScreen(new ExplorerScreen(parent, this, path));
+        Minecraft.getInstance().gui.setScreen(new ExplorerScreen(parent, this, path));
         return false;
     }
 
     public static class FabricApi extends ResourceFolderEntry {
         public FabricApi(List<ResourceFolderEntry> fabricApiFolders) {
             super("fabric-api");
-            contentIcon = Identifier.of("fabricloader", "icon.png");
+            contentIcon = Identifier.fromNamespaceAndPath("fabricloader", "icon.png");
             fabricApiFolders.forEach(this::addSubFolder);
         }
 
         @Override
-        public Text[] getExtraText(boolean ignored) {
-            return new Text[]{Text.translatable("resource_explorer.explorer.folder.fabric.1"),
-                    Text.translatable("resource_explorer.explorer.folder.fabric.2")};
+        public Component[] getExtraText(boolean ignored) {
+            return new Component[]{Component.translatable("resource_explorer.explorer.folder.fabric.1"),
+                    Component.translatable("resource_explorer.explorer.folder.fabric.2")};
         }
 
         @Override

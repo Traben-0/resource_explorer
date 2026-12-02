@@ -1,15 +1,7 @@
 package traben.resource_explorer.explorer;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.toast.SystemToast;
-import net.minecraft.client.toast.ToastManager;
-import net.minecraft.resource.Resource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Util;
 import traben.resource_explorer.REConfig;
 import traben.resource_explorer.ResourceExplorerClient;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
@@ -29,34 +21,48 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.Future;
 import java.util.function.Function;
+import net.minecraft.util.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ActiveTextCollector;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.TextAlignment;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
 
 public abstract class ExplorerUtils {
-    public static final Identifier ICON_FILE_BUILT = Identifier.of("resource_explorer:textures/file_built.png");
-    public static final Identifier ICON_FOLDER_BUILT = Identifier.of("resource_explorer:textures/folder_built.png");
-    public static final Identifier ICON_FOLDER = Identifier.of("resource_explorer:textures/folder.png");
-    public static final Identifier ICON_FOLDER_OPEN = Identifier.of("resource_explorer:textures/folder_open.png");
-    public static final Identifier ICON_FOLDER_BACK = Identifier.of("resource_explorer:textures/folder_back.png");
-    public static final Identifier ICON_FILE_PNG = Identifier.of("resource_explorer:textures/file_png.png");
-    public static final Identifier ICON_FILE_TEXT = Identifier.of("resource_explorer:textures/file_text.png");
-    public static final Identifier ICON_FILE_PROPERTY = Identifier.of("resource_explorer:textures/file_property.png");
-    public static final Identifier ICON_FILE_OGG = Identifier.of("resource_explorer:textures/file_ogg.png");
-    public static final Identifier ICON_FILE_UNKNOWN = Identifier.of("resource_explorer:textures/file_unknown.png");
-    public static final Identifier ICON_FOLDER_MOJANG = Identifier.of("resource_explorer:textures/folder_mojang.png");
-    public static final Identifier ICON_FOLDER_OPTIFINE = Identifier.of("resource_explorer:textures/folder_optifine.png");
-    public static final Identifier ICON_FOLDER_ETF = Identifier.of("resource_explorer:textures/folder_etf.png");
-    public static final Identifier ICON_FOLDER_EMF = Identifier.of("resource_explorer:textures/folder_emf.png");
-    public static final Identifier ICON_FOLDER_CORNER = Identifier.of("resource_explorer:textures/folder_corner.png");
-    public static final Identifier ICON_FILE_BLANK = Identifier.of("resource_explorer:textures/file_blank.png");
-    public static final Identifier ICON_FILE_JSON = Identifier.of("resource_explorer:textures/file_json.png");
-    public static final Identifier ICON_FOLDER_UP = Identifier.of("resource_explorer:textures/folder_up.png");
-    public static final Identifier ICON_FOLDER_UP_SELECTED = Identifier.of("resource_explorer:textures/folder_up_selected.png");
-    public static final Identifier ICON_FILE_ZIP = Identifier.of("resource_explorer:textures/file_zip.png");
-    public static final Identifier ICON_FILE_JEM = Identifier.of("resource_explorer:textures/file_jem.png");
-    public static final Identifier ICON_HAS_META = Identifier.of("resource_explorer:textures/has_meta.png");
-    public static final Identifier ICON_FOLDER_FABRIC = Identifier.of("resource_explorer:textures/folder_fabric.png");
-    public static final Identifier ICON_FOLDER_PNG = Identifier.of("resource_explorer:textures/folder_png.png");
-    public static final Identifier ICON_FOLDER_OGG = Identifier.of("resource_explorer:textures/folder_ogg.png");
-    public static final Identifier ICON_MOD = Identifier.of("resource_explorer:textures/icon.png");
+    public static final Identifier ICON_FILE_BUILT = Identifier.parse("resource_explorer:textures/file_built.png");
+    public static final Identifier ICON_FOLDER_BUILT = Identifier.parse("resource_explorer:textures/folder_built.png");
+    public static final Identifier ICON_FOLDER = Identifier.parse("resource_explorer:textures/folder.png");
+    public static final Identifier ICON_FOLDER_OPEN = Identifier.parse("resource_explorer:textures/folder_open.png");
+    public static final Identifier ICON_FOLDER_BACK = Identifier.parse("resource_explorer:textures/folder_back.png");
+    public static final Identifier ICON_FILE_PNG = Identifier.parse("resource_explorer:textures/file_png.png");
+    public static final Identifier ICON_FILE_TEXT = Identifier.parse("resource_explorer:textures/file_text.png");
+    public static final Identifier ICON_FILE_PROPERTY = Identifier.parse("resource_explorer:textures/file_property.png");
+    public static final Identifier ICON_FILE_OGG = Identifier.parse("resource_explorer:textures/file_ogg.png");
+    public static final Identifier ICON_FILE_UNKNOWN = Identifier.parse("resource_explorer:textures/file_unknown.png");
+    public static final Identifier ICON_FOLDER_MOJANG = Identifier.parse("resource_explorer:textures/folder_mojang.png");
+    public static final Identifier ICON_FOLDER_OPTIFINE = Identifier.parse("resource_explorer:textures/folder_optifine.png");
+    public static final Identifier ICON_FOLDER_ETF = Identifier.parse("resource_explorer:textures/folder_etf.png");
+    public static final Identifier ICON_FOLDER_EMF = Identifier.parse("resource_explorer:textures/folder_emf.png");
+    public static final Identifier ICON_FOLDER_CORNER = Identifier.parse("resource_explorer:textures/folder_corner.png");
+    public static final Identifier ICON_FILE_BLANK = Identifier.parse("resource_explorer:textures/file_blank.png");
+    public static final Identifier ICON_FILE_JSON = Identifier.parse("resource_explorer:textures/file_json.png");
+    public static final Identifier ICON_FOLDER_UP = Identifier.parse("resource_explorer:textures/folder_up.png");
+    public static final Identifier ICON_FOLDER_UP_SELECTED = Identifier.parse("resource_explorer:textures/folder_up_selected.png");
+    public static final Identifier ICON_FILE_ZIP = Identifier.parse("resource_explorer:textures/file_zip.png");
+    public static final Identifier ICON_FILE_JEM = Identifier.parse("resource_explorer:textures/file_jem.png");
+    public static final Identifier ICON_HAS_META = Identifier.parse("resource_explorer:textures/has_meta.png");
+    public static final Identifier ICON_FOLDER_FABRIC = Identifier.parse("resource_explorer:textures/folder_fabric.png");
+    public static final Identifier ICON_FOLDER_PNG = Identifier.parse("resource_explorer:textures/folder_png.png");
+    public static final Identifier ICON_FOLDER_OGG = Identifier.parse("resource_explorer:textures/folder_ogg.png");
+    public static final Identifier ICON_MOD = Identifier.parse("resource_explorer:textures/icon.png");
 
     public static final String SEARCH_KEY = "resource_explorer$search";
     private static final List<String> searchedExceptions = new ArrayList<>();
@@ -96,7 +102,7 @@ public abstract class ExplorerUtils {
             //perform vanilla search with placeholder string that will trigger a blanket resource search
             // zip resource-packs specifically do not allow empty search strings
             try {
-                Map<Identifier, Resource> resourceMap = MinecraftClient.getInstance().getResourceManager().findResources(SEARCH_KEY, (id) -> true);
+                Map<Identifier, Resource> resourceMap = Minecraft.getInstance().getResourceManager().listResources(SEARCH_KEY, (id) -> true);
                 resourceMap.forEach((k, v) -> allFilesList.add(new ResourceFileEntry(k, v)));
 
             } catch (Exception ignored) {
@@ -105,14 +111,14 @@ public abstract class ExplorerUtils {
 
             //fabric mod resources allow direct blank searches so catch those too
             try {
-                Map<Identifier, Resource> resourceMap2 = MinecraftClient.getInstance().getResourceManager().findResources("", (id) -> true);
+                Map<Identifier, Resource> resourceMap2 = Minecraft.getInstance().getResourceManager().listResources("", (id) -> true);
                 resourceMap2.forEach((k, v) -> allFilesList.add(new ResourceFileEntry(k, v)));
             } catch (Exception ignored) {
             }
 
 
             //search for generated texture assets
-            Map<Identifier, AbstractTexture> textures = ((TextureManagerAccessor) MinecraftClient.getInstance().getTextureManager()).getTextures();
+            Map<Identifier, AbstractTexture> textures = ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).getTextures();
             textures.forEach((k, v) -> allFilesList.add(new ResourceFileEntry(k, v)));
 
 
@@ -120,7 +126,7 @@ public abstract class ExplorerUtils {
                 ResourceExplorerClient.log("/END/READ/");
                 ResourceExplorerClient.log("/START/FOLDER_SORT/");
             }
-            Set<String> namespaces = MinecraftClient.getInstance().getResourceManager().getAllNamespaces();
+            Set<String> namespaces = Minecraft.getInstance().getResourceManager().getNamespaces();
 
             LinkedList<ResourceFolderEntry> namesSpaceFoldersRoot = new LinkedList<>();
             Map<String, ResourceFolderEntry> namespaceFolderMap = new HashMap<>();
@@ -215,14 +221,14 @@ public abstract class ExplorerUtils {
         //or if the search returned no results
         boolean resultOnlyContainsEmptyMCFolder = namesSpaceFoldersRoot.size() == 1 && namesSpaceFoldersRoot.getFirst().isEmpty();
         if (resultOnlyContainsEmptyMCFolder || !searchedExceptions.isEmpty()) {
-            StringBuilder feedbackMessage = new StringBuilder(Text.translatable("resource_explorer.explorer.feedback.info.header").getString());
+            StringBuilder feedbackMessage = new StringBuilder(Component.translatable("resource_explorer.explorer.feedback.info.header").getString());
             if (resultOnlyContainsEmptyMCFolder) {
-                feedbackMessage.append(Text.translatable("resource_explorer.explorer.feedback.info.empty").getString());
+                feedbackMessage.append(Component.translatable("resource_explorer.explorer.feedback.info.empty").getString());
                 namesSpaceFoldersRoot.clear();
             } else {
-                feedbackMessage.append(Text.translatable("resource_explorer.explorer.feedback.info.exceptions").getString());
+                feedbackMessage.append(Component.translatable("resource_explorer.explorer.feedback.info.exceptions").getString());
             }
-            feedbackMessage.append(Text.translatable("resource_explorer.explorer.feedback.info.exceptions_list").getString());
+            feedbackMessage.append(Component.translatable("resource_explorer.explorer.feedback.info.exceptions_list").getString());
             searchedExceptions.forEach(s -> feedbackMessage.append(s).append("\n"));
 
             namesSpaceFoldersRoot.add(new ExplorerDetailsEntry(feedbackMessage.toString()));
@@ -248,7 +254,7 @@ public abstract class ExplorerUtils {
             return false;
         }
         try {
-            task = Util.getIoWorkerExecutor().service().submit(runnable);
+            task = Util.ioPool().service().submit(runnable);
             return true;
         }catch (Exception e){
             ResourceExplorerClient.log("Exporting to output pack failed: " + e.getMessage());
@@ -263,7 +269,7 @@ public abstract class ExplorerUtils {
         if (saveResources == null)
             return false;
 
-        Path resourcePackFolder = MinecraftClient.getInstance().getResourcePackDir();
+        Path resourcePackFolder = Minecraft.getInstance().getResourcePackDirectory();
         File thisPackFolder = new File(resourcePackFolder.toFile(), "resource_explorer/");
 
         if (validateOutputResourcePack(thisPackFolder)) {
@@ -335,11 +341,11 @@ public abstract class ExplorerUtils {
             ResourceExplorerClient.log(" output resource-pack not created.");
         }
         File thisIconFile = new File(packFolder, "pack.png");
-        Optional<Resource> image = MinecraftClient.getInstance().getResourceManager().getResource(ICON_FOLDER_BUILT);
+        Optional<Resource> image = Minecraft.getInstance().getResourceManager().getResource(ICON_FOLDER_BUILT);
         if (image.isPresent()) {
             try {
-                InputStream stream = image.get().getInputStream();
-                NativeImage.read(stream).writeTo(thisIconFile);
+                InputStream stream = image.get().open();
+                NativeImage.read(stream).writeToFile(thisIconFile);
                 ResourceExplorerClient.log(" output resource-pack icon created.");
             } catch (IOException e) {
                 ResourceExplorerClient.log(" output resource-pack icon not created.");
@@ -363,10 +369,10 @@ public abstract class ExplorerUtils {
 
         public void sendLargeFolderWarning() {
             try {
-                ToastManager toastManager = MinecraftClient.getInstance().getToastManager();
+                ToastManager toastManager = Minecraft.getInstance().gui.toastManager();
                 toastManager.clear();
-                SystemToast.show(toastManager, SystemToast.Type.PERIODIC_NOTIFICATION,
-                        Text.translatable("resource_explorer.export_start.1"), Text.translatable("resource_explorer.export_start.2"));
+                SystemToast.addOrUpdate(toastManager, SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                        Component.translatable("resource_explorer.export_start.1"), Component.translatable("resource_explorer.export_start.2"));
             }catch (Exception ignored){}
         }
 
@@ -383,7 +389,7 @@ public abstract class ExplorerUtils {
                 totalAttempted++;
                 if (exported) {
                     types.add(file.fileType);
-                    String packName = file.resource.getPackId();
+                    String packName = file.resource.sourcePackId();
                     if ("fabric".equals(packName) || "mod_resources".equals(packName)) {
                         moddedCount++;
                     } else if ("vanilla".equals(packName) &&
@@ -398,30 +404,30 @@ public abstract class ExplorerUtils {
         }
 
         public void showExportToast() {
-            Text title;
+            Component title;
             try {
-                ToastManager toastManager = MinecraftClient.getInstance().getToastManager();
+                ToastManager toastManager = Minecraft.getInstance().gui.toastManager();
                 toastManager.clear();
                 boolean partially = getTotalAttempted() != getTotalExported() && totalAttempted != 1 && getTotalExported() != 0;
                 title = partially ?
-                        Text.of(Text.translatable("resource_explorer.export_warn.partial").getString()
+                        Component.nullToEmpty(Component.translatable("resource_explorer.export_warn.partial").getString()
                                 .replace("#", String.valueOf(getTotalExported())).replace("$", String.valueOf(getTotalAttempted()))) :
-                        Text.of(getTotalAttempted() == getTotalExported() ?
-                                Text.translatable(ResourceExplorerClient.MOD_ID + ".export_warn").getString()
+                        Component.nullToEmpty(getTotalAttempted() == getTotalExported() ?
+                                Component.translatable(ResourceExplorerClient.MOD_ID + ".export_warn").getString()
                                         .replace("#", String.valueOf(getTotalExported())) :
-                                Text.translatable(ResourceExplorerClient.MOD_ID + ".export_warn.fail").getString()
+                                Component.translatable(ResourceExplorerClient.MOD_ID + ".export_warn.fail").getString()
                                         .replace("#", String.valueOf(getTotalExported())));
 
-                SystemToast.show(toastManager, SystemToast.Type.PERIODIC_NOTIFICATION, title, getMessage());
+                SystemToast.addOrUpdate(toastManager, SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, getMessage());
             }catch (Exception e){
-                title = Text.of("Export exception: "+e.getMessage());
+                title = Component.nullToEmpty("Export exception: "+e.getMessage());
             }
 
             if (ExplorerScreen.currentDisplay != null
-                    && ExplorerScreen.currentDisplay.getFirst() == SimpleTextDisplayEntry.exportWaitMessage) {
+                    && ExplorerScreen.currentDisplay.getFirstEntryOrNull() == SimpleTextDisplayEntry.exportWaitMessage) {
                 //if the export wait message is still showing, replace it
                 ExplorerScreen.currentDisplay.setSelectedEntry(new SimpleTextDisplayEntry(
-                        Text.translatable("resource_explorer.export.complete.title").getString(),
+                        Component.translatable("resource_explorer.export.complete.title").getString(),
                         title.getString(),
                         "-",
                         getMessage().getString()
@@ -429,12 +435,12 @@ public abstract class ExplorerUtils {
             }
         }
 
-        private Text getMessage() {
+        private Component getMessage() {
             if (getTotalExported() == 0) {
-                return Text.translatable("resource_explorer.export_warn.none");
+                return Component.translatable("resource_explorer.export_warn.none");
             }
             if (getTotalAttempted() == 1) {
-                return Text.translatable(
+                return Component.translatable(
                         packCount > 0 ?
                                 "resource_explorer.export_warn.pack" :
                                 moddedCount > 0 ?
@@ -442,9 +448,38 @@ public abstract class ExplorerUtils {
                                         "resource_explorer.export_warn.vanilla"
                 );
             } else {
-                return Text.translatable("resource_explorer.export_warn.all");
+                return Component.translatable("resource_explorer.export_warn.all");
             }
         }
 
+    }
+
+    /**
+     * Replacement for the removed {@code MultiLineLabel#renderLeftAligned}, keeps the explicit text color.
+     */
+    public static int renderLeftAligned(GuiGraphicsExtractor context, MultiLineLabel label, int x, int y, int lineHeight, int color) {
+        final Font font = Minecraft.getInstance().font;
+        final ActiveTextCollector base = context.textRenderer();
+        return label.visitLines(TextAlignment.LEFT, x, y, lineHeight, new ActiveTextCollector() {
+            @Override
+            public Parameters defaultParameters() {
+                return base.defaultParameters();
+            }
+
+            @Override
+            public void defaultParameters(final Parameters newParameters) {
+                base.defaultParameters(newParameters);
+            }
+
+            @Override
+            public void accept(final TextAlignment alignment, final int anchorX, final int lineY, final Parameters parameters, final FormattedCharSequence text) {
+                context.text(font, text, alignment.calculateLeft(anchorX, font.width(text)), lineY, color);
+            }
+
+            @Override
+            public void acceptScrolling(final Component message, final int centerX, final int left, final int right, final int top, final int bottom, final Parameters parameters) {
+                base.acceptScrolling(message, centerX, left, right, top, bottom, parameters);
+            }
+        });
     }
 }

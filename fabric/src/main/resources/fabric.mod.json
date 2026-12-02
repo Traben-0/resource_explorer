@@ -39,8 +39,8 @@
     "resource_explorer-common.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.15",
-    "minecraft": ">1.21.3"
+    "fabricloader": ">=0.20",
+    "minecraft": ">=26.3"
   },
   "custom": {
     "modmenu": {

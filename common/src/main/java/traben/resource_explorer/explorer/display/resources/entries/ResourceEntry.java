@@ -1,29 +1,30 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 import traben.resource_explorer.explorer.display.detail.entries.SimpleTextDisplayEntry;
 import traben.resource_explorer.explorer.display.resources.ResourceListWidget;
 
-public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<ResourceEntry> implements Comparable<ResourceEntry> {
+public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEntry> implements Comparable<ResourceEntry> {
 
-    protected final ButtonWidget exportButton;
+    protected final Button exportButton;
     protected ResourceListWidget widget = null;
 
     ResourceEntry() {
-        exportButton = ButtonWidget.builder(Text.translatable("resource_explorer.export"), button -> {
+        exportButton = Button.builder(Component.translatable("resource_explorer.export"), button -> {
                     if (ExplorerUtils.canExportToOutputPack()) {
                         ExplorerUtils.REExportContext context = new ExplorerUtils.REExportContext();
                         button.active = !ExplorerUtils.tryExportToOutputPack(() -> {
@@ -34,17 +35,17 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
                     } else if (ExplorerScreen.currentDisplay != null) {
                             ExplorerScreen.currentDisplay.setSelectedEntry(SimpleTextDisplayEntry.exportWaitMessage);
                     }
-                }).tooltip(Tooltip.of(Text.translatable("resource_explorer.export.tooltip." + (isFolder() ? "folder" : "file"))))
-                .dimensions(0, 0, 42, 15).build();
+                }).tooltip(Tooltip.create(Component.translatable("resource_explorer.export.tooltip." + (isFolder() ? "folder" : "file"))))
+                .bounds(0, 0, 42, 15).build();
     }
 
-    protected static Text trimmedTextToWidth(String string) {
-        Text text = Text.of(string);
-        MinecraftClient client = MinecraftClient.getInstance();
-        int i = client.textRenderer.getWidth(text);
+    protected static Component trimmedTextToWidth(String string) {
+        Component text = Component.nullToEmpty(string);
+        Minecraft client = Minecraft.getInstance();
+        int i = client.font.width(text);
         if (i > 150) {
-            StringVisitable stringVisitable = StringVisitable.concat(client.textRenderer.trimToWidth(text, 157 - client.textRenderer.getWidth("...")), StringVisitable.plain("..."));
-            return Text.of(stringVisitable.getString());
+            FormattedText stringVisitable = FormattedText.composite(client.font.substrByWidth(text, 157 - client.font.width("...")), FormattedText.of("..."));
+            return Component.nullToEmpty(stringVisitable.getString());
         } else {
             return text;
         }
@@ -52,11 +53,11 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
 
     @SuppressWarnings("SameParameterValue")
     protected static String trimmedStringToWidth(String string, int width) {
-        Text text = Text.of(string);
-        MinecraftClient client = MinecraftClient.getInstance();
-        int i = client.textRenderer.getWidth(text);
+        Component text = Component.nullToEmpty(string);
+        Minecraft client = Minecraft.getInstance();
+        int i = client.font.width(text);
         if (i > width) {
-            StringVisitable stringVisitable = StringVisitable.concat(client.textRenderer.trimToWidth(text, width - client.textRenderer.getWidth("...")), StringVisitable.plain("..."));
+            FormattedText stringVisitable = FormattedText.composite(client.font.substrByWidth(text, width - client.font.width("...")), FormattedText.of("..."));
             return stringVisitable.getString();
         } else {
             return string;
@@ -78,9 +79,9 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
 
     abstract String getDisplayName();
 
-    abstract OrderedText getDisplayText();
+    abstract FormattedCharSequence getDisplayText();
 
-    abstract Text[] getExtraText(boolean smallMode);
+    abstract Component[] getExtraText(boolean smallMode);
 
     abstract String toString(int indent);
 
@@ -95,8 +96,8 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
     }
 
     @Override
-    public Text getNarration() {
-        return Text.of(getDisplayName());
+    public Component getNarration() {
+        return Component.nullToEmpty(getDisplayName());
     }
 
     public void setWidget(ResourceListWidget widget) {
@@ -105,9 +106,11 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
         if (exportButton != null && isMouseOverExportButtonSkipActiveCheck(mouseX, mouseY)) {
-            if (exportButton.active) exportButton.onPress();
+            if (exportButton.active) exportButton.onPress(event);
             return true;
         } else {
             return mouseClickExplorer();
@@ -130,37 +133,40 @@ public abstract class ResourceEntry extends AlwaysSelectedEntryListWidget.Entry<
 
 
     protected String translated(String key) {
-        return Text.translatable(key).getString();
+        return Component.translatable(key).getString();
     }
 
-    public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+        final int y = getContentY();
+        final int x = getX();
+        final int entryWidth = getWidth();
 
         int entryWidthSmaller = entryWidth - 14;
 
-        if ((MinecraftClient.getInstance().options.getTouchscreen().getValue() || hovered || this.widget.getSelectedOrNull() == this && this.widget.isFocused())) {
+        if ((hovered || this.widget.getSelected() == this && this.widget.isFocused())) {
             context.fill(x, y, x + entryWidthSmaller, y + 32, -1601138544);
             if (canExport() && hovered) {
                 exportButton.setX(x + entryWidthSmaller - 44);
                 exportButton.setY(y + 15);
-                exportButton.render(context, mouseX, mouseY, tickDelta);
+                exportButton.extractRenderState(context, mouseX, mouseY, tickDelta);
             }
         }
 
-        context.drawTexture(RenderLayer::getGuiTextured, getIcon(hovered), x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+        context.blit(RenderPipelines.GUI_TEXTURED, getIcon(hovered), x, y, 0.0F, 0.0F, 32, 32, 32, 32);
 
         Identifier secondaryIcon = getIcon2OrNull(hovered);
         if (secondaryIcon != null) {
-            context.drawTexture(RenderLayer::getGuiTextured, secondaryIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+            context.blit(RenderPipelines.GUI_TEXTURED, secondaryIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
         }
         Identifier thirdIcon = getIcon3OrNull(hovered);
         if (thirdIcon != null) {
-            context.drawTexture(RenderLayer::getGuiTextured, thirdIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+            context.blit(RenderPipelines.GUI_TEXTURED, thirdIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
         }
-        OrderedText orderedText = getDisplayText();
-        MultilineText multilineText = MultilineText.create(MinecraftClient.getInstance().textRenderer, getExtraText(true));
+        FormattedCharSequence orderedText = getDisplayText();
+        MultiLineLabel multilineText = MultiLineLabel.create(Minecraft.getInstance().font, getExtraText(true));
 
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, orderedText, x + 32 + 2, y + 1, 16777215);
-        multilineText.drawWithShadow(context, x + 32 + 2, y + 12, 10, -8355712);
+        context.text(Minecraft.getInstance().font, orderedText, x + 32 + 2, y + 1, -1);
+        ExplorerUtils.renderLeftAligned(context, multilineText, x + 32 + 2, y + 12, 10, -8355712);
     }
 
 

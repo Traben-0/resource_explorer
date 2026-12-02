@@ -1,47 +1,65 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Colors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.CommonColors;
+import traben.resource_explorer.explorer.ExplorerUtils;
 
-public abstract class DisplayEntry extends AlwaysSelectedEntryListWidget.Entry<DisplayEntry> implements Comparable<DisplayEntry> {
+public abstract class DisplayEntry extends ObjectSelectionList.Entry<DisplayEntry> implements Comparable<DisplayEntry> {
 
-    protected int drawText(Text title, MultilineText rawTextData, DrawContext context, int offset, int displayX, int displayY) {
+    // space reserved above the content for the display widget title, list headers no longer exist in 26.x
+    private int headerOffset = 0;
+
+    public void setHeaderOffset(int headerOffset) {
+        this.headerOffset = headerOffset;
+    }
+
+    @Override
+    public int getContentY() {
+        return super.getContentY() + headerOffset;
+    }
+
+    @Override
+    public int getContentHeight() {
+        return super.getContentHeight() - headerOffset;
+    }
+
+    protected int drawText(Component title, MultiLineLabel rawTextData, GuiGraphicsExtractor context, int offset, int displayX, int displayY) {
         offset += 11;
-        context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, title, displayX, displayY + offset, 16777215);
+        context.text(Minecraft.getInstance().font, title, displayX, displayY + offset, -1);
         offset += 11;
-        rawTextData.drawWithShadow(context, displayX, displayY + offset, 10, -8355712);
-        offset += rawTextData.count() * 10;
+        ExplorerUtils.renderLeftAligned(context, rawTextData, displayX, displayY + offset, 10, -8355712);
+        offset += rawTextData.getLineCount() * 10;
         return offset;
     }
 
-    protected int drawWidget(ClickableWidget widget, Text text, DrawContext context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
-        return drawWidgetColoredText(widget, text, context, offset, displayX, displayY, mouseX, mouseY, 16777215);
+    protected int drawWidget(AbstractWidget widget, Component text, GuiGraphicsExtractor context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
+        return drawWidgetColoredText(widget, text, context, offset, displayX, displayY, mouseX, mouseY, -1);
     }
 
-    protected int drawWidgetSubtleText(ClickableWidget widget, Text text, DrawContext context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
-        return drawWidgetColoredText(widget, text, context, offset, displayX, displayY, mouseX, mouseY, Colors.GRAY);
+    protected int drawWidgetSubtleText(AbstractWidget widget, Component text, GuiGraphicsExtractor context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
+        return drawWidgetColoredText(widget, text, context, offset, displayX, displayY, mouseX, mouseY, CommonColors.GRAY);
     }
 
-    protected int drawWidgetColoredText(ClickableWidget widget, Text text, DrawContext context, int offset, int displayX, int displayY, int mouseX, int mouseY, int color) {
+    protected int drawWidgetColoredText(AbstractWidget widget, Component text, GuiGraphicsExtractor context, int offset, int displayX, int displayY, int mouseX, int mouseY, int color) {
         if (widget != null) {
             offset += 11;
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, text, displayX, displayY + offset, color);
+            context.text(Minecraft.getInstance().font, text, displayX, displayY + offset, color);
             return drawWidgetOnly(widget, context, offset, displayX, displayY, mouseX, mouseY);
         }
         return offset;
     }
 
-    protected int drawWidgetOnly(ClickableWidget widget, DrawContext context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
+    protected int drawWidgetOnly(AbstractWidget widget, GuiGraphicsExtractor context, int offset, int displayX, int displayY, int mouseX, int mouseY) {
         if (widget != null) {
             offset += 11;
             widget.setX(displayX);
             widget.setY(displayY + offset);
-            widget.render(context, mouseX, mouseY, 0);
+            widget.extractRenderState(context, mouseX, mouseY, 0);
             offset += 20;
         }
         return offset;
@@ -53,7 +71,7 @@ public abstract class DisplayEntry extends AlwaysSelectedEntryListWidget.Entry<D
     public abstract int getEntryHeight();
 
     @Override
-    public Text getNarration() {
-        return Text.of(getDisplayName());
+    public Component getNarration() {
+        return Component.nullToEmpty(getDisplayName());
     }
 }

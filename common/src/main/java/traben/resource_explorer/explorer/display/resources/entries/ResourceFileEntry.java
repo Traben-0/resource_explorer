@@ -1,16 +1,5 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.client.texture.SpriteAtlasTexture;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.metadata.ResourceMetadata;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.apache.commons.io.IOUtils;
 import org.jetbrains.annotations.Nullable;
 import traben.resource_explorer.explorer.ExplorerUtils;
@@ -28,8 +17,20 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceMetadata;
+import net.minecraft.util.FormattedCharSequence;
 
 import static traben.resource_explorer.explorer.ExplorerUtils.outputResourceToPackInternal;
+
+import com.mojang.blaze3d.platform.NativeImage;
 
 public class ResourceFileEntry extends ResourceEntry {
 
@@ -41,8 +42,8 @@ public class ResourceFileEntry extends ResourceEntry {
     public final LinkedList<String> folderStructureList;
     final AbstractTexture abstractTexture;
     private final String displayName;
-    private final OrderedText displayText;
-    public MultilineText readTextByLineBreaks = null;
+    private final FormattedCharSequence displayText;
+    public MultiLineLabel readTextByLineBreaks = null;
     public int height = 1;
     public int width = 1;
     boolean imageDone = false;
@@ -50,13 +51,13 @@ public class ResourceFileEntry extends ResourceEntry {
 
     ResourceFileEntry() {
         //feedback file
-        this.identifier = Identifier.of("resource_explorer:feedback_entry");
+        this.identifier = Identifier.parse("resource_explorer:feedback_entry");
         this.resource = null;
         this.abstractTexture = null;
         this.fileType = FileType.OTHER;
         displayName = "Explorer details";
         folderStructureList = new LinkedList<>();
-        this.displayText = Text.of("Explorer details").asOrderedText();
+        this.displayText = Component.nullToEmpty("Explorer details").getVisualOrderText();
     }
 
     public ResourceFileEntry(Identifier identifier, AbstractTexture texture) {
@@ -65,11 +66,11 @@ public class ResourceFileEntry extends ResourceEntry {
         this.abstractTexture = texture;
 
         //try to capture some sizes
-        if (abstractTexture instanceof SpriteAtlasTexture atlasTexture) {
+        if (abstractTexture instanceof TextureAtlas atlasTexture) {
             width = ((SpriteAtlasTextureAccessor) atlasTexture).callGetWidth();
             height = ((SpriteAtlasTextureAccessor) atlasTexture).callGetHeight();
-        } else if (abstractTexture instanceof NativeImageBackedTexture nativeImageBackedTexture) {
-            NativeImage image = nativeImageBackedTexture.getImage();
+        } else if (abstractTexture instanceof DynamicTexture nativeImageBackedTexture) {
+            NativeImage image = nativeImageBackedTexture.getPixels();
             if (image != null) {
                 width = image.getWidth();
                 height = image.getHeight();
@@ -90,7 +91,7 @@ public class ResourceFileEntry extends ResourceEntry {
         //remainder is folder hierarchy, which can be empty
         folderStructureList = directories;
 
-        this.displayText = trimmedTextToWidth(displayName).asOrderedText();
+        this.displayText = trimmedTextToWidth(displayName).getVisualOrderText();
     }
 
 
@@ -111,7 +112,7 @@ public class ResourceFileEntry extends ResourceEntry {
         //remainder is folder hierarchy, which can be empty
         folderStructureList = directories;
 
-        this.displayText = trimmedTextToWidth(displayName).asOrderedText();
+        this.displayText = trimmedTextToWidth(displayName).getVisualOrderText();
     }
 
     @Override
@@ -155,21 +156,21 @@ public class ResourceFileEntry extends ResourceEntry {
     }
 
     @Override
-    OrderedText getDisplayText() {
+    FormattedCharSequence getDisplayText() {
         return displayText;
     }
 
     @Override
-    public Text[] getExtraText(boolean smallMode) {
-        ArrayList<Text> lines = new ArrayList<>();
+    public Component[] getExtraText(boolean smallMode) {
+        ArrayList<Component> lines = new ArrayList<>();
         lines.add(trimmedTextToWidth(" " + translated("resource_explorer.detail.type") + ": " + fileType.toString() +
                 (hasMetaData ? " + " + translated("resource_explorer.detail.metadata") : "")));
         if (resource != null) {
-            lines.add(trimmedTextToWidth(" " + translated("resource_explorer.detail.pack") + ": " + resource.getPackId().replace("file/", "")));
+            lines.add(trimmedTextToWidth(" " + translated("resource_explorer.detail.pack") + ": " + resource.sourcePackId().replace("file/", "")));
         } else {
             lines.add(trimmedTextToWidth("§8§o " + translated("resource_explorer.detail.built_msg")));
         }
-        if (smallMode) return lines.toArray(new Text[0]);
+        if (smallMode) return lines.toArray(new Component[0]);
         switch (fileType) {
             case PNG -> {
                 lines.add(trimmedTextToWidth(" " + translated("resource_explorer.detail.height") + ": " + height));
@@ -187,18 +188,18 @@ public class ResourceFileEntry extends ResourceEntry {
             default -> {
             }//lines.add(trimmedTextToWidth(" //todo "));//todo
         }
-        return lines.toArray(new Text[0]);
+        return lines.toArray(new Component[0]);
     }
 
-    public MultilineText getTextLines() {
+    public MultiLineLabel getTextLines() {
         if (!fileType.isRawTextType())
-            return MultilineText.EMPTY;
+            return MultiLineLabel.EMPTY;
         if (readTextByLineBreaks == null) {
             if (resource != null) {
                 try {
-                    InputStream in = resource.getInputStream();
+                    InputStream in = resource.open();
                     try {
-                        ArrayList<Text> text = new ArrayList<>();
+                        ArrayList<Component> text = new ArrayList<>();
                         String readString = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                         in.close();
 
@@ -220,27 +221,27 @@ public class ResourceFileEntry extends ResourceEntry {
                                 splitByLines) {
                             lineCount++;
                             if (lineCount > 512) {//todo set limit in config
-                                text.add(Text.of(Text.translatable("resource_explorer.explorer.details.lines_too_long")
+                                text.add(Component.nullToEmpty(Component.translatable("resource_explorer.explorer.details.lines_too_long")
                                                      .getString().replace("$", String.valueOf(512))));
-                                text.add(Text.of(Text.translatable("resource_explorer.explorer.details.lines_skipped")
+                                text.add(Component.nullToEmpty(Component.translatable("resource_explorer.explorer.details.lines_skipped")
                                                      .getString().replace("$", String.valueOf(height - lineCount))));
-                                text.add(Text.translatable("resource_explorer.explorer.details.lines_end"));
+                                text.add(Component.translatable("resource_explorer.explorer.details.lines_end"));
                                 break;
                             }
-                            text.add(Text.of(line));
+                            text.add(Component.nullToEmpty(line));
                         }
-                        readTextByLineBreaks = MultilineText.create(MinecraftClient.getInstance().textRenderer, text.toArray(new Text[0]));
+                        readTextByLineBreaks = MultiLineLabel.create(Minecraft.getInstance().font, text.toArray(new Component[0]));
 
                     } catch (Exception e) {
                         //resource.close();
                         in.close();
-                        readTextByLineBreaks = MultilineText.EMPTY;
+                        readTextByLineBreaks = MultiLineLabel.EMPTY;
                     }
                 } catch (Exception ignored) {
-                    readTextByLineBreaks = MultilineText.EMPTY;
+                    readTextByLineBreaks = MultiLineLabel.EMPTY;
                 }
             } else {
-                readTextByLineBreaks = MultilineText.create(MinecraftClient.getInstance().textRenderer, Text.of(" ERROR: no file info could be read"));
+                readTextByLineBreaks = MultiLineLabel.create(Minecraft.getInstance().font, Component.nullToEmpty(" ERROR: no file info could be read"));
             }
         }
         return readTextByLineBreaks;
@@ -250,7 +251,7 @@ public class ResourceFileEntry extends ResourceEntry {
         boolean exported = outputResourceToPackInternal(this.identifier,
                 resource == null ? null : (file) -> {
                     try {
-                        byte[] buffer = resource.getInputStream().readAllBytes();
+                        byte[] buffer = resource.open().readAllBytes();
                         OutputStream outStream = new FileOutputStream(file);
                         outStream.write(buffer);
                         IOUtils.closeQuietly(outStream);
@@ -275,12 +276,12 @@ public class ResourceFileEntry extends ResourceEntry {
 
             NativeImage img;
             try {
-                InputStream in = resource.getInputStream();
+                InputStream in = resource.open();
                 try {
                     img = NativeImage.read(in);
                     in.close();
-                    NativeImageBackedTexture imageBackedTexture = new NativeImageBackedTexture(null, img);
-                    MinecraftClient.getInstance().getTextureManager().registerTexture(identifier, imageBackedTexture);
+                    DynamicTexture imageBackedTexture = new DynamicTexture(null, img);
+                    Minecraft.getInstance().getTextureManager().register(identifier, imageBackedTexture);
                     width = img.getWidth();
                     height = img.getHeight();
                     return identifier;
@@ -303,8 +304,8 @@ public class ResourceFileEntry extends ResourceEntry {
         if (hasMetaData == null) {
             if (resource != null) {
                 try {
-                    ResourceMetadata meta = resource.getMetadata();
-                    hasMetaData = meta != null && meta != ResourceMetadata.NONE;
+                    ResourceMetadata meta = resource.metadata();
+                    hasMetaData = meta != null && meta != ResourceMetadata.EMPTY;
                 } catch (IOException e) {
                     hasMetaData = false;
                 }

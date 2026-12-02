@@ -1,36 +1,35 @@
 package traben.resource_explorer.editor.png;
 
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
 import org.jetbrains.annotations.Nullable;
-
 import java.util.LinkedList;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 
 class ColorTool {
     private final LinkedList<Integer> colorHistory = new LinkedList<>();
 
-    private int current = ColorHelper.getArgb(255, 255, 0, 0);
+    private int current = ARGB.color(255, 255, 0, 0);
 
     ColorTool() {
         colorHistory.add(current);
         initHistory(
-                ColorHelper.getArgb(255, 255, 0, 0),
-                ColorHelper.getArgb(255, 0, 255, 0),
-                ColorHelper.getArgb(255, 0, 0, 255),
-                ColorHelper.getArgb(255, 0, 0, 0),
-                ColorHelper.getArgb(255, 255, 255, 255),
-                ColorHelper.getArgb(255, 255, 255, 0),
-                ColorHelper.getArgb(255, 0, 255, 255),
-                ColorHelper.getArgb(255, 255, 0, 255),
-                ColorHelper.getArgb(255, 192, 192, 192),
-                ColorHelper.getArgb(255, 128, 128, 128),
-                ColorHelper.getArgb(255, 64, 64, 64),
-                ColorHelper.getArgb(255, 128, 0, 0),
-                ColorHelper.getArgb(255, 128, 128, 0),
-                ColorHelper.getArgb(255, 0, 128, 0),
-                ColorHelper.getArgb(255, 128, 0, 128),
-                ColorHelper.getArgb(255, 0, 128, 128),
-                ColorHelper.getArgb(255, 0, 0, 128));
+                ARGB.color(255, 255, 0, 0),
+                ARGB.color(255, 0, 255, 0),
+                ARGB.color(255, 0, 0, 255),
+                ARGB.color(255, 0, 0, 0),
+                ARGB.color(255, 255, 255, 255),
+                ARGB.color(255, 255, 255, 0),
+                ARGB.color(255, 0, 255, 255),
+                ARGB.color(255, 255, 0, 255),
+                ARGB.color(255, 192, 192, 192),
+                ARGB.color(255, 128, 128, 128),
+                ARGB.color(255, 64, 64, 64),
+                ARGB.color(255, 128, 0, 0),
+                ARGB.color(255, 128, 128, 0),
+                ARGB.color(255, 0, 128, 0),
+                ARGB.color(255, 128, 0, 128),
+                ARGB.color(255, 0, 128, 128),
+                ARGB.color(255, 0, 0, 128));
 
 
 
@@ -58,11 +57,11 @@ class ColorTool {
 
 
     int getColorRed() {
-        return ColorHelper.getRed(current);
+        return ARGB.red(current);
     }
 
     void setColorRed(int red255) {
-        setColor(ColorHelper.getArgb(
+        setColor(ARGB.color(
                 getColorAlpha(),
                 red255,
                 getColorGreen(),
@@ -70,11 +69,11 @@ class ColorTool {
     }
 
     int getColorGreen() {
-        return ColorHelper.getGreen(current);
+        return ARGB.green(current);
     }
 
     void setColorGreen(int green255) {
-        setColor(ColorHelper.getArgb(
+        setColor(ARGB.color(
                 getColorAlpha(),
                 getColorRed(),
                 green255,
@@ -83,11 +82,11 @@ class ColorTool {
     }
 
     int getColorBlue() {
-        return ColorHelper.getBlue(current);
+        return ARGB.blue(current);
     }
 
     void setColorBlue(int blue255) {
-        setColor(ColorHelper.getArgb(
+        setColor(ARGB.color(
                 getColorAlpha(),
                 getColorRed(),
                 getColorGreen(),
@@ -95,11 +94,11 @@ class ColorTool {
     }
 
     int getColorAlpha() {
-        return ColorHelper.getAlpha(current);
+        return ARGB.alpha(current);
     }
 
     void setColorAlpha(int alpha255) {
-        setColor(ColorHelper.getArgb(
+        setColor(ARGB.color(
                 alpha255,
                 getColorRed(),
                 getColorGreen(),
@@ -130,11 +129,11 @@ class ColorTool {
 
     int blendOver(int underColor) {
 
-        if (ColorHelper.getAlpha(underColor) == 0) return getColor();
+        if (ARGB.alpha(underColor) == 0) return getColor();
 
-        var underR = ColorHelper.getRed(underColor);
-        var underG = ColorHelper.getGreen(underColor);
-        var underB = ColorHelper.getBlue(underColor);
+        var underR = ARGB.red(underColor);
+        var underG = ARGB.green(underColor);
+        var underB = ARGB.blue(underColor);
 
         int alpha = getColorAlpha();
         double alphaDelta = -alpha / 255f;
@@ -143,11 +142,11 @@ class ColorTool {
         int greenDifference = (int) Math.round((underG - getColorGreen()) * alphaDelta);
         int blueDifference = (int) Math.round((underB - getColorBlue()) * alphaDelta);
 
-        return ColorHelper.getArgb(
-                MathHelper.clamp(ColorHelper.getAlpha(underColor) + alpha, 0, 255),
-                MathHelper.clamp(underR + redDifference, 0, 255),
-                MathHelper.clamp(underG + greenDifference, 0, 255),
-                MathHelper.clamp(underB + blueDifference, 0, 255)
+        return ARGB.color(
+                Mth.clamp(ARGB.alpha(underColor) + alpha, 0, 255),
+                Mth.clamp(underR + redDifference, 0, 255),
+                Mth.clamp(underG + greenDifference, 0, 255),
+                Mth.clamp(underB + blueDifference, 0, 255)
         );
     }
 }

@@ -1,7 +1,7 @@
 package traben.resource_explorer.editor;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
 
 public interface ExportableFileContainerAndPreviewer {
 
@@ -11,5 +11,5 @@ public interface ExportableFileContainerAndPreviewer {
 
 //    String assertFileTypeOnEnd(String possiblyEndsWithFilenameAlready);
 
-    void renderSimple(DrawContext context, int x, int y, int x2, int y2);
+    void renderSimple(GuiGraphicsExtractor context, int x, int y, int x2, int y2);
 }

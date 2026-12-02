@@ -1,29 +1,28 @@
 package traben.resource_explorer.editor.png;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.apache.commons.lang3.tuple.ImmutableTriple;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.ResourceExplorerClient;
 import traben.resource_explorer.editor.ExportableFileContainerAndPreviewer;
 import traben.resource_explorer.explorer.ExplorerUtils;
-
+import com.mojang.blaze3d.platform.NativeImage;
 import java.io.IOException;
 import java.util.Stack;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 
-class EditorWidget extends ClickableWidget implements ExportableFileContainerAndPreviewer {
+class EditorWidget extends AbstractWidget implements ExportableFileContainerAndPreviewer {
 
     private final ColorTool colorSource;
     private final RollingIdentifier renderImage = new RollingIdentifier();
@@ -46,7 +45,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     private BackgroundMode backgroundMode = BackgroundMode.CHECKER;
 
     public EditorWidget(ColorTool colorSource, Identifier identifier, final Supplier<NativeImage> supplier) throws IOException {
-        super(0, 0, 0, 0, Text.of(""));
+        super(0, 0, 0, 0, Component.nullToEmpty(""));
         this.colorSource = colorSource;
         this.imageIdentifier = identifier;
         this.imageSource = supplier;
@@ -71,8 +70,8 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
         NativeImage closableImage = new NativeImage(image.getWidth(), image.getHeight(), true);
         closableImage.copyFrom(image);
 
-        MinecraftClient.getInstance().getTextureManager().registerTexture(
-                renderImage.getNext(), new NativeImageBackedTexture(null,closableImage));
+        Minecraft.getInstance().getTextureManager().register(
+                renderImage.getNext(), new DynamicTexture(null,closableImage));
         renderImage.confirmNext();
 
         closableImage.close();
@@ -117,12 +116,12 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     }
 
     public void setBounds(int size, int x, int y) {
-        super.setDimensionsAndPosition(size, size, x, y);
+        super.setRectangle(size, size, x, y);
         fitImage();
     }
 
-    Text getBackgroundText() {
-        return Text.translatable(backgroundMode.getNameKey());
+    Component getBackgroundText() {
+        return Component.translatable(backgroundMode.getNameKey());
     }
 
     void nextBackground() {
@@ -130,7 +129,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     }
 
     @Override
-    protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         // image editor bounds
         backgroundMode.render(context, getX(), getY(), getRight(), getBottom());
 
@@ -139,18 +138,20 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     }
 
     @Override
-    protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+    protected void updateWidgetNarration(NarrationElementOutput builder) {
         //it's an image...
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (Screen.hasShiftDown()) {
+    public boolean mouseDragged(final MouseButtonEvent event, final double deltaX, final double deltaY) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+        if (Minecraft.getInstance().hasShiftDown()) {
             renderXOffset -= deltaX / renderScale;
             renderYOffset -= deltaY / renderScale;
             return true;
         } else {
-            if (Screen.hasControlDown() || overrideCtrl) {
+            if (Minecraft.getInstance().hasControlDown() || overrideCtrl) {
                 return pickPixel(mouseX, mouseY);
             } else {
                 return paintPixel(mouseX, mouseY);
@@ -168,36 +169,38 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     }
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!Screen.hasShiftDown()) {
-            if (Screen.hasControlDown() || overrideCtrl) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+        final double mouseX = event.x();
+        final double mouseY = event.y();
+        if (!Minecraft.getInstance().hasShiftDown()) {
+            if (Minecraft.getInstance().hasControlDown() || overrideCtrl) {
                 return pickPixel(mouseX, mouseY);
             } else {
                 return paintPixel(mouseX, mouseY);
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+    public boolean mouseReleased(final MouseButtonEvent event) {
         //reset some context values used in drag and pixel picking
         lastClickX = Integer.MAX_VALUE;
         lastClickY = Integer.MAX_VALUE;
         overrideCtrl = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private boolean paintPixel(double mouseX, double mouseY) {
         return pixelAction(mouseX, mouseY, (x, y) -> {
             colorSource.saveColorInHistory();
-            int oldColor = image.getColorArgb(x, y);
+            int oldColor = image.getPixel(x, y);
             if (colorSource.getColorAlpha() == 255 || colorSource.getColorAlpha() == 0) {
                 //solid pixel or eraser
-                image.setColorArgb(x, y, colorSource.getColor());
+                image.setPixel(x, y, colorSource.getColor());
             } else {
                 //blend
-                image.setColorArgb(x, y, colorSource.blendOver(oldColor));
+                image.setPixel(x, y, colorSource.blendOver(oldColor));
             }
             updateRenderedImage();
             undoHistory.push(ImmutableTriple.of(x, y, oldColor));
@@ -216,7 +219,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     void undoLastPixel() {
         var lastAction = undoHistory.pop();
         try {
-            image.setColorArgb(lastAction.left, lastAction.middle, lastAction.right);
+            image.setPixel(lastAction.left, lastAction.middle, lastAction.right);
             updateRenderedImage();
         } catch (Exception e) {
             //return to stack
@@ -228,7 +231,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     private boolean pickPixel(double mouseX, double mouseY) {
         return pixelAction(mouseX, mouseY, (x, y) -> {
             colorSource.saveColorInHistory();
-            colorSource.setColor(image.getColorArgb(x, y));
+            colorSource.setColor(image.getPixel(x, y));
             //flatten transparency to black transparency, good habit for png compression
             if (colorSource.getColorAlpha() == 0) colorSource.setColor(0);
             return true;
@@ -274,7 +277,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
         return (int) (result < 0 ? result - 1 : result);
     }
 
-    private void renderNonTilingImageInEditor(DrawContext context) {
+    private void renderNonTilingImageInEditor(GuiGraphicsExtractor context) {
         try {
             //infinite tiling render
 //            context.drawTexture(renderImage.getCurrent(),
@@ -291,36 +294,36 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
 
             //handle top left render bound behaviour
             //image bounds start
-            int imageBoxX = MathHelper.clamp((getX() - uOffset), getX(), getRight());
-            int imageBoxY = MathHelper.clamp((getY() - vOffset), getY(), getBottom());
+            int imageBoxX = Mth.clamp((getX() - uOffset), getX(), getRight());
+            int imageBoxY = Mth.clamp((getY() - vOffset), getY(), getBottom());
             //uv start
             int imageU2 = Math.max(uOffset, 0);
             int imageV2 = Math.max(vOffset, 0);
 
             //handle bottom right render bound behaviour
-            int renderWidthMax = MathHelper.clamp(width + uOffset, 0, width);
-            int renderHeightMax = MathHelper.clamp(height + vOffset, 0, height);
-            int imageWidth2 = MathHelper.clamp(imageRenderWidth - imageU2, 0, renderWidthMax);
-            int imageHeight2 = MathHelper.clamp(imageRenderHeight - imageV2, 0, renderHeightMax);
+            int renderWidthMax = Mth.clamp(width + uOffset, 0, width);
+            int renderHeightMax = Mth.clamp(height + vOffset, 0, height);
+            int imageWidth2 = Mth.clamp(imageRenderWidth - imageU2, 0, renderWidthMax);
+            int imageHeight2 = Mth.clamp(imageRenderHeight - imageV2, 0, renderHeightMax);
 
             //allow transparency then render
 //            RenderSystem.enableBlend();
-            context.drawTexture(RenderLayer::getGuiTextured, renderImage.getCurrent(),
+            context.blit(RenderPipelines.GUI_TEXTURED, renderImage.getCurrent(),
                     imageBoxX, imageBoxY, imageU2, imageV2,
                     imageWidth2, imageHeight2, imageRenderWidth, imageRenderHeight);
 
             if (flashRedDelta > 0) {
-                int color = ColorHelper.getArgb((int) (255 * flashRedDelta), 255, 0, 0);
+                int color = ARGB.color((int) (255 * flashRedDelta), 255, 0, 0);
                 context.fill(imageBoxX, imageBoxY, imageBoxX + imageWidth2, imageBoxY + imageHeight2, color);//argb
 
-                int fpsFactor = MinecraftClient.getInstance().getCurrentFps() / 4;
-                flashRedDelta = MathHelper.clamp(flashRedDelta - (flashRedDelta / fpsFactor), 0, 1);
+                int fpsFactor = Minecraft.getInstance().getFps() / 4;
+                flashRedDelta = Mth.clamp(flashRedDelta - (flashRedDelta / fpsFactor), 0, 1);
             }
 //            RenderSystem.disableBlend();
 
         } catch (Exception e) {
-            context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, Text.of("image broken..."),
-                    getX() + 6, getY() + 6, 16777215);
+            context.text(Minecraft.getInstance().font, Component.nullToEmpty("image broken..."),
+                    getX() + 6, getY() + 6, -1);
         }
     }
 
@@ -328,7 +331,7 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
     public boolean exportAsIdentifier(Identifier identifier) {
         return ExplorerUtils.outputResourceToPackInternal(identifier, (file) -> {
             try {
-                image.writeTo(file);
+                image.writeToFile(file);
                 return true;
             } catch (IOException e) {
                 return false;
@@ -348,9 +351,9 @@ class EditorWidget extends ClickableWidget implements ExportableFileContainerAnd
 //    }
 
     @Override
-    public void renderSimple(DrawContext context, int x, int y, int x2, int y2) {
+    public void renderSimple(GuiGraphicsExtractor context, int x, int y, int x2, int y2) {
         fitImage();
-        renderWidget(context, 0, 0, 0);
-        hovered = false;
+        extractWidgetRenderState(context, 0, 0, 0);
+        isHovered = false;
     }
 }

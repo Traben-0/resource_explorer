@@ -1,9 +1,9 @@
 package traben.resource_explorer.explorer.display.resources.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import traben.resource_explorer.explorer.ExplorerUtils;
 
 public class NavigateUpEntry extends ResourceFolderEntry {
@@ -16,7 +16,7 @@ public class NavigateUpEntry extends ResourceFolderEntry {
     @Override
     public boolean mouseClickExplorer() {
         Screen parent = this.widget.explorerScreen.reParent;
-        MinecraftClient.getInstance().setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(parent);
         // this.widget.screen.close();
         return false;
     }
@@ -32,8 +32,8 @@ public class NavigateUpEntry extends ResourceFolderEntry {
     }
 
     @Override
-    public Text[] getExtraText(boolean ignored) {
-        return new Text[]{Text.translatable("resource_explorer.explorer.move_up")};
+    public Component[] getExtraText(boolean ignored) {
+        return new Component[]{Component.translatable("resource_explorer.explorer.move_up")};
     }
 
     @Override

@@ -1,15 +1,15 @@
 package traben.resource_explorer.editor.png;
 
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.RenderLayer;
-import net.minecraft.util.Identifier;
-
 import static traben.resource_explorer.ResourceExplorerClient.MOD_ID;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 enum PointerIcon {
     BRUSH() {
         @Override
-        void render(DrawContext context, int mouseX, int mouseY, int color) {
+        void render(GuiGraphicsExtractor context, int mouseX, int mouseY, int color) {
             var y = mouseY - 16;
             var u = 0f;
             var v = 0f;
@@ -18,10 +18,10 @@ enum PointerIcon {
             var textureWidth = 16;
             var textureHeight = 16;
 
-            context.drawTexture(RenderLayer::getGuiTextured, Identifier.of(MOD_ID, "textures/pointer_brush_handle.png"),
+            context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, "textures/pointer_brush_handle.png"),
                     mouseX, y, u, v, width, height, textureWidth, textureHeight);
             //draw colored brush tip
-            context.drawTexture(RenderLayer::getGuiTextured, Identifier.of(MOD_ID, "textures/pointer_brush.png"),
+            context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, "textures/pointer_brush.png"),
                     mouseX, y, u, v, width, height, textureWidth, textureHeight, color);
 //            drawTexturedQuad(color, context, Identifier.of(MOD_ID, "textures/pointer_brush.png"),
 //                    mouseX, mouseX + width, y, y + height, (u + 0.0F) / (float) textureWidth, (u + (float) width) / (float) textureWidth, (v + 0.0F) / (float) textureHeight, (v + (float) height) / (float) textureHeight);
@@ -47,26 +47,26 @@ enum PointerIcon {
     },
     HAND_MOVE() {
         @Override
-        void render(DrawContext context, int mouseX, int mouseY, int color) {
-            context.drawTexture(RenderLayer::getGuiTextured, Identifier.of(MOD_ID, "textures/pointer_move.png"),
+        void render(GuiGraphicsExtractor context, int mouseX, int mouseY, int color) {
+            context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, "textures/pointer_move.png"),
                     mouseX - 8, mouseY - 8, 0.0F, 0.0F, 16, 16, 16, 16);
         }
     },
     ERASER() {
         @Override
-        void render(DrawContext context, int mouseX, int mouseY, int color) {
-            context.drawTexture(RenderLayer::getGuiTextured, Identifier.of(MOD_ID, "textures/pointer_rubber.png"),
+        void render(GuiGraphicsExtractor context, int mouseX, int mouseY, int color) {
+            context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, "textures/pointer_rubber.png"),
                     mouseX, mouseY - 16, 0.0F, 0.0F, 16, 16, 16, 16);
         }
     },
     PICK() {
         @Override
-        void render(DrawContext context, int mouseX, int mouseY, int color) {
-            context.drawTexture(RenderLayer::getGuiTextured, Identifier.of(MOD_ID, "textures/pointer_pick.png"),
+        void render(GuiGraphicsExtractor context, int mouseX, int mouseY, int color) {
+            context.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, "textures/pointer_pick.png"),
                     mouseX, mouseY - 16, 0.0F, 0.0F, 16, 16, 16, 16);
         }
     };
 
-    abstract void render(DrawContext context, int mouseX, int mouseY, int color);
+    abstract void render(GuiGraphicsExtractor context, int mouseX, int mouseY, int color);
 
 }

@@ -1,29 +1,30 @@
 package traben.resource_explorer.explorer.display.detail.entries;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.MultilineText;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.input.MouseButtonEvent;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.ResourceExplorerClient;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.MultiLineLabel;
+import net.minecraft.network.chat.Component;
 
 public class ExplorerDetailsDisplayEntry extends DisplayEntry {
 
-    private final MultilineText reason;
+    private final MultiLineLabel reason;
 
-    private final ButtonWidget logButton;
+    private final Button logButton;
 
     public ExplorerDetailsDisplayEntry(String[] reasonSource) {
-        List<Text> textsSplitByLine = new ArrayList<>();
+        List<Component> textsSplitByLine = new ArrayList<>();
         for (String line : reasonSource) {
-            textsSplitByLine.add(Text.of(line));
+            textsSplitByLine.add(Component.nullToEmpty(line));
         }
-        reason = MultilineText.create(MinecraftClient.getInstance().textRenderer, textsSplitByLine.toArray(new Text[0]));
-        logButton = new ButtonWidget.Builder(Text.translatable("resource_explorer.explorer.log_feedback"),
+        reason = MultiLineLabel.create(Minecraft.getInstance().font, textsSplitByLine.toArray(new Component[0]));
+        logButton = new Button.Builder(Component.translatable("resource_explorer.explorer.log_feedback"),
                 (button) -> {
                     StringBuilder out = new StringBuilder();
                     for (String line : reasonSource) {
@@ -32,17 +33,17 @@ public class ExplorerDetailsDisplayEntry extends DisplayEntry {
                     ResourceExplorerClient.log(out.toString());
                     button.active = false;
                 }
-        ).dimensions(0, 0, 150, 20).build();
+        ).bounds(0, 0, 150, 20).build();
     }
 
     @Override
     public String getDisplayName() {
-        return Text.translatable("resource_explorer.explorer.feedback.title").getString();
+        return Component.translatable("resource_explorer.explorer.feedback.title").getString();
     }
 
     @Override
     public int getEntryHeight() {
-        return reason.count() * 11 + 60;
+        return reason.getLineCount() * 11 + 60;
     }
 
     @Override
@@ -51,17 +52,19 @@ public class ExplorerDetailsDisplayEntry extends DisplayEntry {
     }
 
     @Override
-    public boolean mouseClicked(final double mouseX, final double mouseY, final int button) {
+    public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
         if (logButton.isHovered() && logButton.active) {
-            logButton.onClick((int) mouseX, (int) mouseY);
+            logButton.onClick(event, doubleClick);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public void render(final DrawContext context, final int index, final int y, final int x, final int entryWidth, final int entryHeight, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
+    public void extractContent(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
+        final int y = getContentY();
+        final int x = getX();
         int offset = drawWidgetOnly(logButton, context, 0, x + 8, y + 8, mouseX, mouseY);
-        drawText(Text.translatable("resource_explorer.explorer.feedback.info"), reason, context, offset, x + 8, y + 8);
+        drawText(Component.translatable("resource_explorer.explorer.feedback.info"), reason, context, offset, x + 8, y + 8);
     }
 }
