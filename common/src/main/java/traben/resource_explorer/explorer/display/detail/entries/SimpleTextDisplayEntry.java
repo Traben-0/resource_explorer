@@ -46,7 +46,7 @@ public class SimpleTextDisplayEntry extends DisplayEntry {
 
 
     @Override
-    public void extractContent(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
+    public void extractContent(final GuiGraphicsExtractor context, final boolean hovered) {
         final int y = getContentY();
         final int x = getX();
         drawText(Component.translatable("resource_explorer.explorer.feedback.info"), text, context, 0, x + 8, y + 8);

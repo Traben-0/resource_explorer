@@ -34,8 +34,8 @@ class TextFieldWidgetWithIndex extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final float delta) {
-        super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+    public void extractWidgetRenderState(final GuiGraphicsExtractor context) {
+        super.extractWidgetRenderState(context);
         context.text(Minecraft.getInstance().font, actualLine, getX() - spaceForLineNum, getY(), -8355712);
     }
 }

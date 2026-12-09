@@ -1,4 +1,8 @@
 
+[v1.5]
+- updated to 26.4
+- the PNG editor can now open textures that have no resource file, such as texture atlases and textures generated at runtime, by reading them back from the GPU
+
 [v1.4]
 - update to 26.3
 

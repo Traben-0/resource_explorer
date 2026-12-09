@@ -9,14 +9,19 @@ import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFileEntry;
 
+import com.mojang.blaze3d.platform.NativeImage;
+import traben.resource_explorer.RETextureUtil;
+
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 
@@ -28,15 +33,20 @@ public class FileDisplayEntry extends DisplayEntry {
     public FileDisplayEntry(ResourceFileEntry fileEntry) {
         this.fileEntry = fileEntry;
 
+        // image sizes come from the GPU texture in 26.4+, make sure they are known before laying out the image
+        if (fileEntry.fileType == ResourceFileEntry.FileType.PNG || fileEntry.isRegisteredTexture) {
+            fileEntry.updateSizeFromTexture();
+        }
+
         //does button need to be initiated?
         if (fileEntry.fileType == ResourceFileEntry.FileType.OGG) {
             SoundPlayer easySound = new SoundPlayer(fileEntry);
-            multiUseButton = new Button.Builder(Component.translatable("resource_explorer.play_sound"),
+            multiUseButton = Button.builder(Component.translatable("resource_explorer.play_sound"),
                     (button) -> Minecraft.getInstance().getSoundManager().play(easySound)
             ).bounds(0, 0, 150, 20).build();
             multiUseButton.active = fileEntry.resource != null;
         } else if (fileEntry.resource != null && (fileEntry.fileType.isRawTextType() || fileEntry.fileType == ResourceFileEntry.FileType.PNG)) {
-            multiUseButton = new Button.Builder(Component.translatable("resource_explorer.export_single"),
+            multiUseButton = Button.builder(Component.translatable("resource_explorer.export_single"),
                     (button) -> {
                         if(ExplorerUtils.canExportToOutputPack()) {
                             ExplorerUtils.REExportContext context = new ExplorerUtils.REExportContext();
@@ -62,29 +72,76 @@ public class FileDisplayEntry extends DisplayEntry {
 
     private void initImageEditorButton() {
         if (fileEntry.fileType == ResourceFileEntry.FileType.PNG) {
-            editorButton = new Button.Builder(Component.translatable("resource_explorer.edit_png"),
+            editorButton = Button.builder(Component.translatable("resource_explorer.edit_png"),
                     (button) -> {
-                        try {
-                            Minecraft.getInstance().gui.setScreen(
-                                    new PNGEditorScreen(Minecraft.getInstance().gui.screen(),
-                                            fileEntry.identifier, () -> ResourceExplorerClient.getNativeImageElseNull(fileEntry.resource)));
-                        } catch (Exception e) {
-                            ResourceExplorerClient.log("edit button failed: " + e.getMessage());
-                            button.active = false;
-                            button.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
+                        if (fileEntry.resource != null) {
+                            openImageEditor(button, () -> ResourceExplorerClient.getNativeImageElseNull(fileEntry.resource));
+                        } else {
+                            openImageEditorFromGpu(button);
                         }
                     }
             ).bounds(0, 0, 150, 20).build();
-            editorButton.active = fileEntry.resource != null;
+            editorButton.active = fileEntry.resource != null || fileEntry.isRegisteredTexture;
             if (!editorButton.active) {
                 editorButton.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
             }
         }
     }
 
+    private void openImageEditor(Button button, Supplier<NativeImage> imageSupplier) {
+        try {
+            Minecraft.getInstance().gui.setScreen(
+                    new PNGEditorScreen(Minecraft.getInstance().gui.screen(), fileEntry.identifier, imageSupplier));
+        } catch (Exception e) {
+            ResourceExplorerClient.log("edit button failed: " + e.getMessage());
+            button.active = false;
+            button.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
+        }
+    }
+
+    /**
+     * Textures registered at runtime, such as atlases, have no resource file to read and 26.4+ keeps no CPU side
+     * copy of texture pixels, so they are read back from the GPU before opening the editor.
+     */
+    private void openImageEditorFromGpu(Button button) {
+        button.active = false;
+        Screen screenAtPress = Minecraft.getInstance().gui.screen();
+        RETextureUtil.readTextureFromGpu(fileEntry.identifier).whenComplete((image, error) -> {
+            // completes on the render thread
+            if (error != null || image == null) {
+                ResourceExplorerClient.log("reading texture from GPU failed: " + fileEntry.identifier + ", " + (error == null ? "no image" : error.getMessage()));
+                button.setMessage(Component.translatable("resource_explorer.edit_png.fail"));
+                return;
+            }
+            // keep the pixels on the heap so the editor can re-create the image on reset without a native image to close
+            final int width = image.getWidth();
+            final int height = image.getHeight();
+            final int[] pixels = new int[width * height];
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    pixels[x + y * width] = image.getPixel(x, y);
+                }
+            }
+            image.close();
+
+            button.active = true;
+            // don't open the editor if the user already left the screen this button was pressed in
+            if (Minecraft.getInstance().gui.screen() != screenAtPress) return;
+            openImageEditor(button, () -> {
+                NativeImage copy = new NativeImage(width, height, false);
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        copy.setPixel(x, y, pixels[x + y * width]);
+                    }
+                }
+                return copy;
+            });
+        });
+    }
+
     private void initTextEditorButton() {
         if (fileEntry.fileType.isRawTextType()) {
-            editorButton = new Button.Builder(Component.translatable("resource_explorer.edit_txt"),
+            editorButton = Button.builder(Component.translatable("resource_explorer.edit_txt"),
                     (button) -> {
                         try {
                             Minecraft.getInstance().gui.setScreen(
@@ -147,7 +204,10 @@ public class FileDisplayEntry extends DisplayEntry {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
+        final int mouseX = context.mouseX();
+        final int mouseY = context.mouseY();
+        final float tickDelta = context.partialTicks();
         final int y = getContentY();
         final int x = getX();
         final int entryWidth = getWidth();
@@ -210,7 +270,7 @@ public class FileDisplayEntry extends DisplayEntry {
         context.fill(displayX - 2, displayY + offset - 2, displayX + displayX2 + 2, displayY + offset + displayY2 + 2, ARGB.color(255, 255, 255, 255));
         context.fill(displayX, displayY + offset, displayX + displayX2, displayY + offset + displayY2, -16777216);
         //image
-        context.blit(RenderPipelines.GUI_TEXTURED, fileEntry.identifier, displayX, displayY + offset, 0, 0, displayX2, displayY2, displayX2, displayY2);
+        context.blit(GuiPipeline.TEXTURED, fileEntry.identifier, displayX, displayY + offset, 0, 0, displayX2, displayY2, displayX2, displayY2);
 
         offset += displayY2;
         return offset;

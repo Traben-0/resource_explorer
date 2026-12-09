@@ -226,8 +226,10 @@ public class PNGEditorScreen extends Screen {
 //    }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        final int mouseX = context.mouseX();
+        final int mouseY = context.mouseY();
+        super.extractRenderState(context);
 
         //title
         context.centeredText(this.font, this.title, this.width / 2, 8, -1);

@@ -3,7 +3,7 @@ package traben.resource_explorer.editor.png;
 import org.jetbrains.annotations.Nullable;
 import java.util.LinkedList;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
+import traben.resource_explorer.explorer.ExplorerUtils;
 
 class ColorTool {
     private final LinkedList<Integer> colorHistory = new LinkedList<>();
@@ -143,10 +143,10 @@ class ColorTool {
         int blueDifference = (int) Math.round((underB - getColorBlue()) * alphaDelta);
 
         return ARGB.color(
-                Mth.clamp(ARGB.alpha(underColor) + alpha, 0, 255),
-                Mth.clamp(underR + redDifference, 0, 255),
-                Mth.clamp(underG + greenDifference, 0, 255),
-                Mth.clamp(underB + blueDifference, 0, 255)
+                ExplorerUtils.clamp(ARGB.alpha(underColor) + alpha, 0, 255),
+                ExplorerUtils.clamp(underR + redDifference, 0, 255),
+                ExplorerUtils.clamp(underG + greenDifference, 0, 255),
+                ExplorerUtils.clamp(underB + blueDifference, 0, 255)
         );
     }
 }

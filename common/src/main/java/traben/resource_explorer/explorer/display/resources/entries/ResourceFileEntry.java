@@ -6,7 +6,8 @@ import traben.resource_explorer.explorer.ExplorerUtils;
 import traben.resource_explorer.explorer.display.ExplorerScreen;
 import traben.resource_explorer.explorer.display.detail.entries.DisplayEntry;
 import traben.resource_explorer.explorer.display.detail.entries.FileDisplayEntry;
-import traben.resource_explorer.mixin.accessors.SpriteAtlasTextureAccessor;
+import traben.resource_explorer.RETextureUtil;
+import traben.resource_explorer.ResourceExplorerClient;
 
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -19,9 +20,6 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.MultiLineLabel;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -29,8 +27,6 @@ import net.minecraft.server.packs.resources.ResourceMetadata;
 import net.minecraft.util.FormattedCharSequence;
 
 import static traben.resource_explorer.explorer.ExplorerUtils.outputResourceToPackInternal;
-
-import com.mojang.blaze3d.platform.NativeImage;
 
 public class ResourceFileEntry extends ResourceEntry {
 
@@ -40,43 +36,37 @@ public class ResourceFileEntry extends ResourceEntry {
     public final Resource resource;
     public final FileType fileType;
     public final LinkedList<String> folderStructureList;
-    final AbstractTexture abstractTexture;
+    // true for textures found registered in the texture manager rather than as a resource file
+    public final boolean isRegisteredTexture;
     private final String displayName;
     private final FormattedCharSequence displayText;
     public MultiLineLabel readTextByLineBreaks = null;
     public int height = 1;
     public int width = 1;
     boolean imageDone = false;
+    boolean imageLoaded = false;
     Boolean hasMetaData = null;
 
     ResourceFileEntry() {
         //feedback file
         this.identifier = Identifier.parse("resource_explorer:feedback_entry");
         this.resource = null;
-        this.abstractTexture = null;
+        this.isRegisteredTexture = false;
         this.fileType = FileType.OTHER;
         displayName = "Explorer details";
         folderStructureList = new LinkedList<>();
         this.displayText = Component.nullToEmpty("Explorer details").getVisualOrderText();
     }
 
-    public ResourceFileEntry(Identifier identifier, AbstractTexture texture) {
+    public static ResourceFileEntry ofTexture(Identifier identifier) {
+        return new ResourceFileEntry(identifier);
+    }
+
+    private ResourceFileEntry(Identifier identifier) {
         this.identifier = identifier;
         this.resource = null;
-        this.abstractTexture = texture;
-
-        //try to capture some sizes
-        if (abstractTexture instanceof TextureAtlas atlasTexture) {
-            width = ((SpriteAtlasTextureAccessor) atlasTexture).callGetWidth();
-            height = ((SpriteAtlasTextureAccessor) atlasTexture).callGetHeight();
-        } else if (abstractTexture instanceof DynamicTexture nativeImageBackedTexture) {
-            NativeImage image = nativeImageBackedTexture.getPixels();
-            if (image != null) {
-                width = image.getWidth();
-                height = image.getHeight();
-            }
-        }
-
+        this.isRegisteredTexture = true;
+        // sizes are read from the GPU texture when first shown, see updateSizeFromTexture()
 
         this.fileType = FileType.getType(this.identifier);
 
@@ -98,7 +88,7 @@ public class ResourceFileEntry extends ResourceEntry {
     public ResourceFileEntry(Identifier identifier, @Nullable Resource resource) {
         this.identifier = identifier;
         this.resource = resource;
-        this.abstractTexture = null;
+        this.isRegisteredTexture = false;
         this.fileType = FileType.getType(this.identifier);
 
         //split out folder hierarchy
@@ -269,30 +259,40 @@ public class ResourceFileEntry extends ResourceEntry {
 
 
         if (fileType == FileType.PNG && hovered) {
-            if (imageDone || resource == null)
-                return identifier;
-
-            imageDone = true;
-
-            NativeImage img;
-            try {
-                InputStream in = resource.open();
-                try {
-                    img = NativeImage.read(in);
-                    in.close();
-                    DynamicTexture imageBackedTexture = new DynamicTexture(null, img);
-                    Minecraft.getInstance().getTextureManager().register(identifier, imageBackedTexture);
-                    width = img.getWidth();
-                    height = img.getHeight();
-                    return identifier;
-                } catch (Exception e) {
-                    //resource.close();
-                    in.close();
-                }
-            } catch (Exception ignored) {
+            if (!imageDone) {
+                // registers the texture from this entry's resource if it isn't already registered
+                imageLoaded = updateSizeFromTexture();
             }
+            if (imageLoaded) return identifier;
         }
         return resource == null ? ExplorerUtils.ICON_FILE_BUILT : fileType.getDefaultIcon();
+    }
+
+    /**
+     * Reads this entry's size from its GPU texture, loading it into the texture manager if needed.
+     * 26.4+ textures keep no CPU side image to read the size from instead.
+     *
+     * @return true if the texture could be loaded
+     */
+    public boolean updateSizeFromTexture() {
+        if (imageDone) return imageLoaded;
+        imageDone = true;
+        if (resource != null) {
+            // the explorer's resource search stops textures loading through the resource manager, load from the resource
+            try {
+                RETextureUtil.registerFromResourceIfAbsent(identifier, resource);
+            } catch (Exception e) {
+                ResourceExplorerClient.log("could not register texture " + identifier + ": " + e.getMessage());
+                return false;
+            }
+        }
+        int[] size = RETextureUtil.getTextureSize(identifier);
+        if (size != null) {
+            width = Math.max(1, size[0]);
+            height = Math.max(1, size[1]);
+            imageLoaded = true;
+        }
+        return imageLoaded;
     }
 
     public DisplayEntry wrapEntryAsDetailed() {

@@ -24,7 +24,7 @@ public class ExplorerDetailsDisplayEntry extends DisplayEntry {
             textsSplitByLine.add(Component.nullToEmpty(line));
         }
         reason = MultiLineLabel.create(Minecraft.getInstance().font, textsSplitByLine.toArray(new Component[0]));
-        logButton = new Button.Builder(Component.translatable("resource_explorer.explorer.log_feedback"),
+        logButton = Button.builder(Component.translatable("resource_explorer.explorer.log_feedback"),
                 (button) -> {
                     StringBuilder out = new StringBuilder();
                     for (String line : reasonSource) {
@@ -61,7 +61,9 @@ public class ExplorerDetailsDisplayEntry extends DisplayEntry {
     }
 
     @Override
-    public void extractContent(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final boolean hovered, final float tickDelta) {
+    public void extractContent(final GuiGraphicsExtractor context, final boolean hovered) {
+        final int mouseX = context.mouseX();
+        final int mouseY = context.mouseY();
         final int y = getContentY();
         final int x = getX();
         int offset = drawWidgetOnly(logButton, context, 0, x + 8, y + 8, mouseX, mouseY);

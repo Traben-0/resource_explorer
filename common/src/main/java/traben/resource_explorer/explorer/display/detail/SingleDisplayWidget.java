@@ -122,8 +122,8 @@ public class SingleDisplayWidget extends ObjectSelectionList<DisplayEntry> {
     }
 
     @Override
-    protected void extractListItems(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractListItems(context, mouseX, mouseY, delta);
+    protected void extractListItems(GuiGraphicsExtractor context) {
+        super.extractListItems(context);
         if (title != null && renderHeader && getItemCount() > 0) {
             int x = getRowLeft();
             int y = children().getFirst().getY() + 2;

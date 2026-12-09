@@ -254,7 +254,9 @@ public class CreateResourceDisplayEntry extends DisplayEntry {
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
+        final int mouseX = context.mouseX();
+        final int mouseY = context.mouseY();
         final int y = getContentY();
         final int x = getX();
         int displayX = x + 8;

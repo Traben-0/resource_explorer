@@ -17,6 +17,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.Future;
@@ -31,12 +32,20 @@ import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 public abstract class ExplorerUtils {
+
+    // Mth.clamp was removed in 26.4, Math.clamp throws when max < min so keep the old lenient behaviour
+    public static int clamp(int value, int min, int max) {
+        return value < min ? min : Math.min(value, max);
+    }
+
+    public static double clamp(double value, double min, double max) {
+        return value < min ? min : Math.min(value, max);
+    }
     public static final Identifier ICON_FILE_BUILT = Identifier.parse("resource_explorer:textures/file_built.png");
     public static final Identifier ICON_FOLDER_BUILT = Identifier.parse("resource_explorer:textures/folder_built.png");
     public static final Identifier ICON_FOLDER = Identifier.parse("resource_explorer:textures/folder.png");
@@ -118,8 +127,10 @@ public abstract class ExplorerUtils {
 
 
             //search for generated texture assets
-            Map<Identifier, AbstractTexture> textures = ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).getTextures();
-            textures.forEach((k, v) -> allFilesList.add(new ResourceFileEntry(k, v)));
+            // 26.4+ textures keep no CPU side pixels, sizes and pixels are read from the GPU texture when needed
+            for (Identifier textureId : List.copyOf(((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).getTextures().keySet())) {
+                allFilesList.add(ResourceFileEntry.ofTexture(textureId));
+            }
 
 
             if (print) {
@@ -319,22 +330,27 @@ public abstract class ExplorerUtils {
         return false;
     }
 
+    private static final String OUTPUT_PACK_MCMETA = """
+            {
+            \t"pack": {
+            \t\t"pack_format": 15,
+            \t\t"supported_formats": [15, 64],
+            \t\t"min_format": 15,
+            \t\t"max_format": 999,
+            \t\t"description": "Output folder for the Resource Explorer mod"
+            \t}
+            }""";
+
+
+
     private static boolean validateOutputResourcePackMeta(File packFolder) {
         File thisMetaFile = new File(packFolder, "pack.mcmeta");
         if (thisMetaFile.exists()) {
             return true;
         }
-        String mcmeta = """
-                {
-                \t"pack": {
-                \t\t"pack_format": 15,
-                \t\t"supported_formats":[0,99],
-                \t\t"description": "Output folder for the Resource Explorer mod"
-                \t}
-                }""";
         try {
             FileWriter fileWriter = new FileWriter(thisMetaFile);
-            fileWriter.write(mcmeta);
+            fileWriter.write(OUTPUT_PACK_MCMETA);
             fileWriter.close();
             ResourceExplorerClient.log(" output resource-pack created.");
         } catch (IOException e) {

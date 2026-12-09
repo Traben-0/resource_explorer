@@ -19,7 +19,7 @@ import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -261,9 +261,9 @@ public class REConfig {
 
                 //override required because textured button widget just doesnt work
                 @Override
-                public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-                    Identifier identifier = this.isHoveredOrFocused() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_MOD;
-                    context.blit(RenderPipelines.GUI_TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, this.width, this.height);
+                public void extractContents(GuiGraphicsExtractor context) {
+                    Identifier identifier = (this.isHovered() || this.isFocused()) ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_MOD;
+                    context.blit(GuiPipeline.TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, this.width, this.height);
                 }
 
             });
