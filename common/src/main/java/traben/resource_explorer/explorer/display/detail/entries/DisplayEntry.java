@@ -59,7 +59,7 @@ public abstract class DisplayEntry extends ObjectSelectionList.Entry<DisplayEntr
             offset += 11;
             widget.setX(displayX);
             widget.setY(displayY + offset);
-            widget.extractRenderState(context, mouseX, mouseY, 0);
+            widget.extractRenderState(context);
             offset += 20;
         }
         return offset;

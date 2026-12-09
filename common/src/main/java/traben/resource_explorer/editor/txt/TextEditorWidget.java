@@ -21,7 +21,6 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
-import net.minecraft.util.Mth;
 
 public class TextEditorWidget extends AbstractWidget implements ExportableFileContainerAndPreviewer {
 
@@ -73,7 +72,7 @@ public class TextEditorWidget extends AbstractWidget implements ExportableFileCo
     public boolean mouseScrolled(final double mouseX, final double mouseY, final double horizontalAmount, final double verticalAmount) {
         // if vertical amount isn't zero tick the top line of the editor up or down clamping the minimum to 0
         if (verticalAmount != 0) {
-            topLineOfEditor = Mth.clamp(topLineOfEditor + (verticalAmount > 0 ? -1 : 1), 0, currentTextLines.size() - textFields.size());
+            topLineOfEditor = ExplorerUtils.clamp(topLineOfEditor + (verticalAmount > 0 ? -1 : 1), 0, currentTextLines.size() - textFields.size());
             updateTextWidgets();
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -471,11 +470,11 @@ public class TextEditorWidget extends AbstractWidget implements ExportableFileCo
 
     @Override
     public void renderSimple(final GuiGraphicsExtractor context, final int x, final int y, final int x2, final int y2) {
-        extractWidgetRenderState(context, 0, 0, 0);
+        extractWidgetRenderState(context);
     }
 
     @Override
-    protected void extractWidgetRenderState(final GuiGraphicsExtractor context, final int mouseX, final int mouseY, final float delta) {
+    protected void extractWidgetRenderState(final GuiGraphicsExtractor context) {
         //render the background as 2 fills one white and inflated by 1 more and one black
         context.fill(getX() - 2, getY() - 2, getRight() + 2, getBottom() + 2, CommonColors.WHITE);
         context.fill(getX() - 1, getY() - 1, getRight() + 1, getBottom() + 1, CommonColors.BLACK);
@@ -483,7 +482,7 @@ public class TextEditorWidget extends AbstractWidget implements ExportableFileCo
 
         //render each text field
         for (EditBox textField : textFields) {
-            textField.extractRenderState(context, mouseX, mouseY, delta);
+            textField.extractRenderState(context);
         }
 
         //line number separator

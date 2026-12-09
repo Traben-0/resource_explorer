@@ -7,7 +7,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.MultiLineLabel;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
@@ -45,7 +45,7 @@ public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEn
         int i = client.font.width(text);
         if (i > 150) {
             FormattedText stringVisitable = FormattedText.composite(client.font.substrByWidth(text, 157 - client.font.width("...")), FormattedText.of("..."));
-            return Component.nullToEmpty(stringVisitable.getString());
+            return Component.nullToEmpty(stringVisitable.getString(1048576));
         } else {
             return text;
         }
@@ -58,7 +58,7 @@ public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEn
         int i = client.font.width(text);
         if (i > width) {
             FormattedText stringVisitable = FormattedText.composite(client.font.substrByWidth(text, width - client.font.width("...")), FormattedText.of("..."));
-            return stringVisitable.getString();
+            return stringVisitable.getString(1048576);
         } else {
             return string;
         }
@@ -118,7 +118,7 @@ public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEn
     }
 
     private boolean isMouseOverExportButtonSkipActiveCheck(double mouseX, double mouseY) {
-        return exportButton.visible
+        return exportButton.isVisible()
                 && mouseX >= exportButton.getX()
                 && mouseY >= exportButton.getY()
                 && mouseX < (exportButton.getX() + exportButton.getWidth())
@@ -136,7 +136,7 @@ public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEn
         return Component.translatable(key).getString();
     }
 
-    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickDelta) {
+    public void extractContent(GuiGraphicsExtractor context, boolean hovered) {
         final int y = getContentY();
         final int x = getX();
         final int entryWidth = getWidth();
@@ -148,19 +148,19 @@ public abstract class ResourceEntry extends ObjectSelectionList.Entry<ResourceEn
             if (canExport() && hovered) {
                 exportButton.setX(x + entryWidthSmaller - 44);
                 exportButton.setY(y + 15);
-                exportButton.extractRenderState(context, mouseX, mouseY, tickDelta);
+                exportButton.extractRenderState(context);
             }
         }
 
-        context.blit(RenderPipelines.GUI_TEXTURED, getIcon(hovered), x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+        context.blit(GuiPipeline.TEXTURED, getIcon(hovered), x, y, 0.0F, 0.0F, 32, 32, 32, 32);
 
         Identifier secondaryIcon = getIcon2OrNull(hovered);
         if (secondaryIcon != null) {
-            context.blit(RenderPipelines.GUI_TEXTURED, secondaryIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+            context.blit(GuiPipeline.TEXTURED, secondaryIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
         }
         Identifier thirdIcon = getIcon3OrNull(hovered);
         if (thirdIcon != null) {
-            context.blit(RenderPipelines.GUI_TEXTURED, thirdIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
+            context.blit(GuiPipeline.TEXTURED, thirdIcon, x, y, 0.0F, 0.0F, 32, 32, 32, 32);
         }
         FormattedCharSequence orderedText = getDisplayText();
         MultiLineLabel multilineText = MultiLineLabel.create(Minecraft.getInstance().font, getExtraText(true));

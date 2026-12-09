@@ -11,7 +11,6 @@
     "OptionsScreenMixin",
     "PathUtilMixin",
     "ZipResourcePackMixin",
-    "accessors.SpriteAtlasTextureAccessor",
     "accessors.TextureManagerAccessor"
   ],
   "injectors": {

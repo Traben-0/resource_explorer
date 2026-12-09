@@ -77,8 +77,8 @@ public class ConfirmExportScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
         if (fileData != null) {
             context.text(Minecraft.getInstance().font, Component.translatable("resource_explorer.png_editor.export_save")
                     , (int) (this.width * 0.61), (int) (this.height * 0.1), CommonColors.WHITE);

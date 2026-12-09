@@ -20,7 +20,7 @@ class ColorHistoryWidget extends AbstractWidget {
 
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
         Integer color = colorSource.getFromIndex(index);
         if (color != null) {
             //render outline

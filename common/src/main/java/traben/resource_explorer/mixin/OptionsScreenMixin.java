@@ -22,7 +22,7 @@ import net.minecraft.client.gui.layouts.GridLayout;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -102,9 +102,9 @@ public abstract class OptionsScreenMixin extends Screen {
 
                     //override required because textured button widget just doesnt work
                     @Override
-                    public void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-                        Identifier identifier = this.isHoveredOrFocused() ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_FOLDER;
-                        context.blit(RenderPipelines.GUI_TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16);
+                    public void extractContents(GuiGraphicsExtractor context) {
+                        Identifier identifier = (this.isHovered() || this.isFocused()) ? ExplorerUtils.ICON_FOLDER_OPEN : ExplorerUtils.ICON_FOLDER;
+                        context.blit(GuiPipeline.TEXTURED, identifier, this.getX(), this.getY(), 0, 0, this.width, this.height, 16, 16);
                     }
                 });
             }

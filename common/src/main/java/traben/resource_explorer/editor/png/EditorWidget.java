@@ -4,6 +4,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import org.apache.commons.lang3.tuple.ImmutableTriple;
 import org.jetbrains.annotations.NotNull;
 import traben.resource_explorer.ResourceExplorerClient;
+import traben.resource_explorer.RETextureUtil;
 import traben.resource_explorer.editor.ExportableFileContainerAndPreviewer;
 import traben.resource_explorer.explorer.ExplorerUtils;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -15,17 +16,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
 
 class EditorWidget extends AbstractWidget implements ExportableFileContainerAndPreviewer {
 
     private final ColorTool colorSource;
-    private final RollingIdentifier renderImage = new RollingIdentifier();
+    private static int editorCount = 0;
+    private final Identifier renderImage = Identifier.fromNamespaceAndPath(ResourceExplorerClient.MOD_ID, "png_editor/" + editorCount++);
     private final Supplier<NativeImage> imageSource;
     private final Identifier imageIdentifier;
     private final Stack<ImmutableTriple<Integer, Integer, Integer>> undoHistory = new Stack<>();
@@ -64,17 +64,11 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
 
     void close() {
         image.close();
+        RETextureUtil.release(renderImage);
     }
 
     void updateRenderedImage() {
-        NativeImage closableImage = new NativeImage(image.getWidth(), image.getHeight(), true);
-        closableImage.copyFrom(image);
-
-        Minecraft.getInstance().getTextureManager().register(
-                renderImage.getNext(), new DynamicTexture(null,closableImage));
-        renderImage.confirmNext();
-
-        closableImage.close();
+        RETextureUtil.updateImage(renderImage, image);
     }
 
     void resetImage() {
@@ -129,7 +123,7 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor context) {
         // image editor bounds
         backgroundMode.render(context, getX(), getY(), getRight(), getBottom());
 
@@ -280,7 +274,7 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
     private void renderNonTilingImageInEditor(GuiGraphicsExtractor context) {
         try {
             //infinite tiling render
-//            context.drawTexture(renderImage.getCurrent(),
+//            context.drawTexture(renderImage,
 //                    editorLeft, editorTop, uOffset, vOffset,
 //                    editorRight - editorLeft, editorBottom - editorTop, imageRenderWidth, imageRenderHeight);
 
@@ -294,21 +288,21 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
 
             //handle top left render bound behaviour
             //image bounds start
-            int imageBoxX = Mth.clamp((getX() - uOffset), getX(), getRight());
-            int imageBoxY = Mth.clamp((getY() - vOffset), getY(), getBottom());
+            int imageBoxX = ExplorerUtils.clamp((getX() - uOffset), getX(), getRight());
+            int imageBoxY = ExplorerUtils.clamp((getY() - vOffset), getY(), getBottom());
             //uv start
             int imageU2 = Math.max(uOffset, 0);
             int imageV2 = Math.max(vOffset, 0);
 
             //handle bottom right render bound behaviour
-            int renderWidthMax = Mth.clamp(width + uOffset, 0, width);
-            int renderHeightMax = Mth.clamp(height + vOffset, 0, height);
-            int imageWidth2 = Mth.clamp(imageRenderWidth - imageU2, 0, renderWidthMax);
-            int imageHeight2 = Mth.clamp(imageRenderHeight - imageV2, 0, renderHeightMax);
+            int renderWidthMax = ExplorerUtils.clamp(width + uOffset, 0, width);
+            int renderHeightMax = ExplorerUtils.clamp(height + vOffset, 0, height);
+            int imageWidth2 = ExplorerUtils.clamp(imageRenderWidth - imageU2, 0, renderWidthMax);
+            int imageHeight2 = ExplorerUtils.clamp(imageRenderHeight - imageV2, 0, renderHeightMax);
 
             //allow transparency then render
 //            RenderSystem.enableBlend();
-            context.blit(RenderPipelines.GUI_TEXTURED, renderImage.getCurrent(),
+            context.blit(GuiPipeline.TEXTURED, renderImage,
                     imageBoxX, imageBoxY, imageU2, imageV2,
                     imageWidth2, imageHeight2, imageRenderWidth, imageRenderHeight);
 
@@ -317,7 +311,7 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
                 context.fill(imageBoxX, imageBoxY, imageBoxX + imageWidth2, imageBoxY + imageHeight2, color);//argb
 
                 int fpsFactor = Minecraft.getInstance().getFps() / 4;
-                flashRedDelta = Mth.clamp(flashRedDelta - (flashRedDelta / fpsFactor), 0, 1);
+                flashRedDelta = ExplorerUtils.clamp(flashRedDelta - (flashRedDelta / fpsFactor), 0, 1);
             }
 //            RenderSystem.disableBlend();
 
@@ -353,7 +347,7 @@ class EditorWidget extends AbstractWidget implements ExportableFileContainerAndP
     @Override
     public void renderSimple(GuiGraphicsExtractor context, int x, int y, int x2, int y2) {
         fitImage();
-        extractWidgetRenderState(context, 0, 0, 0);
+        extractWidgetRenderState(context);
         isHovered = false;
     }
 }

@@ -32,11 +32,10 @@ class SoundPlayer implements SoundInstance {
         return Identifier.parse(id);
     }
 
-    @Nullable
     @Override
-    public WeighedSoundEvents getOrResolve(SoundManager soundManager) {
-        if (soundEvent == null) soundEvent = new WeighedSoundEvents(getIdentifier(), "wat");
-        return soundEvent;
+    public boolean resolveAndSelectSound(SoundManager soundManager) {
+        if (soundEvent == null) soundEvent = new WeighedSoundEvents(null);
+        return true;
     }
 
     @Nullable

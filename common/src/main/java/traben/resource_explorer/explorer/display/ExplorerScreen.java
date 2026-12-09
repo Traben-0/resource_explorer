@@ -11,7 +11,6 @@ import traben.resource_explorer.explorer.display.resources.ResourceListWidget;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceEntry;
 import traben.resource_explorer.explorer.display.resources.entries.ResourceFolderEntry;
 import traben.resource_explorer.explorer.stats.ExplorerStats;
-import com.mojang.blaze3d.platform.NativeImage;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,7 +18,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
@@ -80,9 +78,9 @@ public class ExplorerScreen extends Screen {
     }
 
     private static void assertTexture(Identifier id) {
-        NativeImage background = ResourceExplorerClient.getNativeImageElseNull(id);
-        if (background == null) return;
-        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(null, background));
+        if (Minecraft.getInstance().getResourceManager().getResource(id).isEmpty()) return;
+        // getTexture() loads and uploads the texture right away if it is not loaded yet
+        Minecraft.getInstance().getTextureManager().getTexture(id);
     }
 
     public List<ResourceEntry> getContentOfDirectoryAccordingToSearch() {
@@ -169,12 +167,12 @@ public class ExplorerScreen extends Screen {
     }
 
 
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
 
-        this.fileList.extractRenderState(context, mouseX, mouseY, delta);
+        this.fileList.extractRenderState(context);
         if (currentDisplay != null)
-            currentDisplay.extractRenderState(context, mouseX, mouseY, delta);
+            currentDisplay.extractRenderState(context);
 
         context.centeredText(this.font, this.title, this.width / 2, 8, -1);
         context.centeredText(this.font, Component.nullToEmpty(cumulativePath), this.width / 2, 20, CommonColors.GRAY);

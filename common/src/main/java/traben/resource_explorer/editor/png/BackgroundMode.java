@@ -1,7 +1,7 @@
 package traben.resource_explorer.editor.png;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
 
@@ -65,7 +65,7 @@ public enum BackgroundMode {
     }
 
     protected void renderSolidImage(GuiGraphicsExtractor context, int x, int y, int x2, int y2, Identifier identifier, int scale) {
-        context.blit(RenderPipelines.GUI_TEXTURED,identifier, x, y, 0, 0, x2 - x, y2 - y, scale, scale);
+        context.blit(GuiPipeline.TEXTURED,identifier, x, y, 0, 0, x2 - x, y2 - y, scale, scale);
     }
 
     abstract void render(GuiGraphicsExtractor context, int x, int y, int x2, int y2);

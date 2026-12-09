@@ -39,8 +39,9 @@ public class ExplorerStatsScreen extends Screen {
 
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        final int mouseY = context.mouseY();
+        super.extractRenderState(context);
 
         StatDisplayUtil statText = getStatDisplayUtil(context, (float) mouseY);
 
